@@ -2,25 +2,25 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 abstract public class Bubble : ServerGameObject {
-    [SyncVar] public float currentSpotlightRange = 0;
+    public float currentSpotlightRange = 0;
 
     protected AudioSource audioSource;
     protected Rigidbody rb;
 
     public AudioClip explosionSound;
 
-    [ClientRpc]
-    protected void RpcSyncSpotlightRangeWithClients(float spotlightRangeToSync) {
+    [ClientRpc(Delivery = RpcDelivery.Unreliable)]
+    protected void SyncSpotlightRangeClientRpc(float spotlightRangeToSync) {
         currentSpotlightRange = spotlightRangeToSync;
     }
 
     protected void Start() {
         audioSource = GameObject.FindObjectsOfType(typeof(AudioSource))[0] as AudioSource;
 
-        if (isServer) {
+        if (IsServer) {
             //grassMaker = new GrassMaker(grassBrand);
 
 
@@ -38,7 +38,7 @@ abstract public class Bubble : ServerGameObject {
     }
 
     protected void Start(Vector3 push) {
-        if (isServer) {
+        if (IsServer) {
             rb = GetComponent<Rigidbody>();
             rb.AddForce(push);
         }
@@ -47,16 +47,16 @@ abstract public class Bubble : ServerGameObject {
     // Update is called once per frame
     protected void Update() {
         //Update the posisitions for the different clients
-        if (isServer) {
-            RpcSyncPositionWithClients(this.transform.position);
-            RpcSyncRotationWithClients(this.transform.rotation);
-            RpcSyncScaleWithClients(this.transform.localScale);
-            RpcSyncSpotlightRangeWithClients(this.GetComponentInChildren<Light>().range);
+        if (IsServer) {
+            SyncPositionClientRpc(this.transform.position);
+            SyncRotationClientRpc(this.transform.rotation);
+            SyncScaleClientRpc(this.transform.localScale);
+            SyncSpotlightRangeClientRpc(this.GetComponentInChildren<Light>().range);
         }
     }
 
     protected void LateUpdate() {
-        if (!isServer) {
+        if (!IsServer) {
             this.transform.position = currentPosition;
             this.transform.rotation = currentRotation;
             this.transform.localScale = currentScale;

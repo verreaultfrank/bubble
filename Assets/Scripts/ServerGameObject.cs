@@ -2,25 +2,25 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 abstract public class ServerGameObject : NetworkBehaviour {
-    [SyncVar] public Vector3 currentPosition = Vector3.zero;
-    [SyncVar] public Quaternion currentRotation = Quaternion.identity;
-    [SyncVar] public Vector3 currentScale;
+    public Vector3 currentPosition = Vector3.zero;
+    public Quaternion currentRotation = Quaternion.identity;
+    public Vector3 currentScale;
 
-    [ClientRpc]
-    protected void RpcSyncPositionWithClients(Vector3 positionToSync) {
+    [ClientRpc(Delivery = RpcDelivery.Unreliable)]
+    protected void SyncPositionClientRpc(Vector3 positionToSync) {
         currentPosition = positionToSync;
     }
 
-    [ClientRpc]
-    protected void RpcSyncRotationWithClients(Quaternion rotationToSync) {
+    [ClientRpc(Delivery = RpcDelivery.Unreliable)]
+    protected void SyncRotationClientRpc(Quaternion rotationToSync) {
         currentRotation = rotationToSync;
     }
 
-    [ClientRpc]
-    protected void RpcSyncScaleWithClients(Vector3 scaleToSync) {
+    [ClientRpc(Delivery = RpcDelivery.Unreliable)]
+    protected void SyncScaleClientRpc(Vector3 scaleToSync) {
         currentScale = scaleToSync;
     }
 }

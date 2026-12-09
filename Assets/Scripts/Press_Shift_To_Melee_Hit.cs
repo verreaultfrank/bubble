@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 using System.Collections;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class Press_Shift_To_Melee_Hit : NetworkBehaviour {
     //Drag in the Bullet Emitter from the Component Inspector.
@@ -18,15 +18,15 @@ public class Press_Shift_To_Melee_Hit : NetworkBehaviour {
 
     // Update is called once per frame
     void Update() {
-        if (!isLocalPlayer)
+        if (!IsLocalPlayer)
             return;
 
         HitWithHandWeapon();
     }
 
     void HitWithHandWeapon() {
-        if ((Input.GetKeyDown(KeyCode.LeftShift) || (joyButton2 != null && joyButton2.Pressed)) && isLocalPlayer) {
-            sword.CmdHit();
+        if ((Input.GetKeyDown(KeyCode.LeftShift) || (joyButton2 != null && joyButton2.Pressed)) && IsLocalPlayer) {
+            sword.HitServerRpc();
         }
     }
 }

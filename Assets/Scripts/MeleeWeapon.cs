@@ -1,7 +1,11 @@
 ﻿using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public abstract class MeleeWeapon : NetworkBehaviour {
-    [Command]
+    [ServerRpc]
+    public void HitServerRpc() {
+        CmdHit();
+    }
+
     public abstract void CmdHit();
 }

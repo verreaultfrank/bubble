@@ -1,5 +1,5 @@
 ﻿using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class Winchesters : FireGun
 {
@@ -32,7 +32,7 @@ public class Winchesters : FireGun
             GameObject Temporary_Bullet_Handler;
             Temporary_Bullet_Handler = Instantiate(Bullet, transform.position, transform.rotation) as GameObject;
             Temporary_Bullet_Handler.tag = "Bullet";
-            NetworkServer.Spawn(Temporary_Bullet_Handler);
+            Temporary_Bullet_Handler.GetComponent<NetworkObject>().Spawn();
 
             //Sometimes bullets may appear rotated incorrectly due to the way its pivot was set from the original modeling package.
             //This is EASILY corrected here, you might have to rotate it from a different axis and or angle based on your particular mesh.

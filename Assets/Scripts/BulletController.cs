@@ -1,21 +1,21 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class BulletController : NetworkBehaviour
 {
 
-    [SyncVar] private Vector3 currentPosition = Vector3.zero;
-    [SyncVar] private Quaternion currentRotation = Quaternion.identity;
+    private Vector3 currentPosition = Vector3.zero;
+    private Quaternion currentRotation = Quaternion.identity;
 
-    [ClientRpc]
-    private void RpcSyncPositionWithClients(Vector3 positionToSync) {
+    [ClientRpc(Delivery = RpcDelivery.Unreliable)]
+    private void SyncPositionClientRpc(Vector3 positionToSync) {
         currentPosition = positionToSync;
     }
 
-    [ClientRpc]
-    private void RpcSyncRotationWithClients(Quaternion rotationToSync) {
+    [ClientRpc(Delivery = RpcDelivery.Unreliable)]
+    private void SyncRotationClientRpc(Quaternion rotationToSync) {
         currentRotation = rotationToSync;
     }
     // Start is called before the first frame update
@@ -26,14 +26,14 @@ public class BulletController : NetworkBehaviour
 
     void Update() {
         //Update the posisitions for the different clients
-        if (isServer) {
-            RpcSyncPositionWithClients(this.transform.position);
-            RpcSyncRotationWithClients(this.transform.rotation);
+        if (IsServer) {
+            SyncPositionClientRpc(this.transform.position);
+            SyncRotationClientRpc(this.transform.rotation);
         }
     }
 
     private void LateUpdate() {
-        if (!isServer) {
+        if (!IsServer) {
             this.transform.position = currentPosition;
             this.transform.rotation = currentRotation;
         }

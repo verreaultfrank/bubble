@@ -1,7 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class IndicateClosestBubble : NetworkBehaviour
 {
@@ -13,7 +13,7 @@ public class IndicateClosestBubble : NetworkBehaviour
 
     // Start is called before the first frame update
     void Start() {
-        if (!isLocalPlayer)
+        if (!IsLocalPlayer)
             return;
 
         world = GameObject.FindGameObjectWithTag("World");
@@ -24,7 +24,7 @@ public class IndicateClosestBubble : NetworkBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (!isLocalPlayer)
+        if (!IsLocalPlayer)
             return;
 
         float maxDistance = float.MaxValue;
@@ -50,8 +50,12 @@ public class IndicateClosestBubble : NetworkBehaviour
                 //On bouge la camera vers le joueur comme si les deux etait a la meme distance du centre du monde. On le bouge de la difference entre la distance entre les deux et le maximumDist
                 Vector3 slerpChosenOneToPlayer = Vector3.Slerp(worldToPlayerUnit * indicatorHeight, worldTotheChosenOneUnit * indicatorHeight, 0.08f);
 
-                //Param inverse pour que ca fonctionne idk why
-                indicator.transform.rotation = Quaternion.LookRotation(worldToPlayerUnit, slerpChosenOneToPlayer);
+                // Forward = straight out from the planet, up = along the surface toward the bubble.
+                // Both are relative to the player, so no world axis (and no pole) is special.
+                Vector3 towardBubble = Vector3.ProjectOnPlane(theChosenOne.transform.position - player.position, worldToPlayerUnit);
+                if (towardBubble.sqrMagnitude < 0.0001f) // bubble exactly on the opposite side: every way is equally short, keep the last one
+                    towardBubble = indicator.transform.up;
+                indicator.transform.rotation = Quaternion.LookRotation(worldToPlayerUnit, towardBubble);
                 indicator.transform.position = slerpChosenOneToPlayer;
             } else {
                 indicator.transform.position = player.position;

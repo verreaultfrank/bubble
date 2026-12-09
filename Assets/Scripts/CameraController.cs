@@ -59,7 +59,8 @@ public class CameraController : MonoBehaviour {
 
                 transform.position = newCameraPos;
 
-                transform.LookAt(world.transform); // TODO: Fix this shit
+                // Use the camera's own current up (not the fixed world up) so there is no flip over the poles
+                transform.LookAt(world.transform, transform.up);
 
                 /*var worldToPlayerUnit = (player.transform.position - world.transform.position).normalized;
                 var worldToCameraUnit = (transform.position - world.transform.position).normalized;

@@ -2,18 +2,20 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class RollingBubble : Bubble {
-    [Server]
     private void OnTriggerEnter(Collider collider) {
+        if (!IsServer)
+            return;
+
         if (collider.gameObject.tag == "PlayerSword")
             OnCollisionWithSword(collider);
     }
 
     private void OnCollisionWithSword(Collider collider) {
         audioSource.PlayOneShot(explosionSound);
-        NetworkServer.Destroy(this.rb.gameObject);
+        NetworkObject.Despawn();
     }
 
 }

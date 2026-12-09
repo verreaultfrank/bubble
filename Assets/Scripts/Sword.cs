@@ -1,5 +1,5 @@
 ﻿using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class Sword : MeleeWeapon {
     public AudioClip sliceSound;

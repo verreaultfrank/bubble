@@ -2,7 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class BouncingBubble : Bubble
 {
@@ -10,9 +10,11 @@ public class BouncingBubble : Bubble
 
     //private GrassMaker grassMaker;
 
-    [Server]
     private void OnCollisionEnter(Collision collision)
     {
+        if (!IsServer)
+            return;
+
         if (collision.gameObject.tag == "Bullet")
             OnCollisionWithBullet(collision);
 
@@ -39,7 +41,7 @@ public class BouncingBubble : Bubble
             child1Light.cullingMask = child1Light.cullingMask | (1 << child1.layer);
             child1.tag = "Child1";
             child1.transform.localScale = newScale;
-            NetworkServer.Spawn(child1);
+            child1.GetComponent<NetworkObject>().Spawn();
 
             GameObject child2 = GameObject.Instantiate(this.gameObject);
             child2.layer = findEmptyLayer();
@@ -48,27 +50,27 @@ public class BouncingBubble : Bubble
             child2Light.cullingMask = child2Light.cullingMask | (1 << child2.layer);
             child2.tag = "Child2";
             child2.transform.localScale = newScale;
-            NetworkServer.Spawn(child2);
+            child2.GetComponent<NetworkObject>().Spawn();
         } else {
             Vector3 newScale = new Vector3(this.transform.localScale.x / 2, this.transform.localScale.y / 2, this.transform.localScale.z / 2);
 
             GameObject child1 = GameObject.Instantiate(RollingBubblePrefab, transform.position, transform.rotation);
             child1.tag = "Child1";
             child1.transform.localScale = newScale;
-            NetworkServer.Spawn(child1);
+            child1.GetComponent<NetworkObject>().Spawn();
 
             GameObject child2 = GameObject.Instantiate(RollingBubblePrefab, transform.position, transform.rotation);
             child2.tag = "Child2";
             child2.transform.localScale = newScale;
-            NetworkServer.Spawn(child2);
+            child2.GetComponent<NetworkObject>().Spawn();
         }
 
-        NetworkServer.Destroy(this.rb.gameObject);
+        NetworkObject.Despawn();
     }
 
     private void OnCollisionWithWorld(Collision collision)
     {
-        this.rb.AddRelativeForce(new Vector3(this.rb.velocity.x, 500, this.rb.velocity.z));
+        this.rb.AddRelativeForce(new Vector3(this.rb.linearVelocity.x, 500, this.rb.linearVelocity.z));
 
         //Pas une bonne idee selon les boys
         //grassMaker.makeGrass(collision.contacts[0].point, (int)Math.Round(this.transform.localScale.x),  1);

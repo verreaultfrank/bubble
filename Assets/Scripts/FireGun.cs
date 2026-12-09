@@ -1,7 +1,11 @@
 ﻿using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public abstract class FireGun : NetworkBehaviour {
-    [Command]
+    [ServerRpc]
+    public void FireServerRpc() {
+        CmdFire();
+    }
+
     public abstract void CmdFire();
 }

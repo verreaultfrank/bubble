@@ -1,7 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class PlayerController : NetworkBehaviour {
 
@@ -17,8 +17,9 @@ public class PlayerController : NetworkBehaviour {
     protected JoyButton2 joyButton2;
 
 
-    public override void OnStartLocalPlayer() {
-        (GameObject.FindGameObjectWithTag("MainCamera").GetComponent("CameraController") as CameraController).player = this.transform.gameObject;
+    public override void OnNetworkSpawn() {
+        if (IsLocalPlayer)
+            (GameObject.FindGameObjectWithTag("MainCamera").GetComponent("CameraController") as CameraController).player = this.transform.gameObject;
     }
     private void Start()
     {
@@ -45,7 +46,7 @@ public class PlayerController : NetworkBehaviour {
     }
 
     private void moveLocalPlayer() {
-        if(isLocalPlayer)
+        if(IsLocalPlayer)
             rb.MovePosition(rb.position + (transform.TransformDirection(moveDirKeyboard) + transform.TransformDirection(moveDirJoyStick)) * speed * Time.fixedDeltaTime);
     }
 

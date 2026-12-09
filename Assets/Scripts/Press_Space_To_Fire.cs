@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 using System.Collections;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class Press_Space_To_Fire : NetworkBehaviour {
     //Drag in the Bullet Emitter from the Component Inspector.
@@ -24,7 +24,7 @@ public class Press_Space_To_Fire : NetworkBehaviour {
     // Update is called once per frame
     void Update()
     {
-        if (!isLocalPlayer)
+        if (!IsLocalPlayer)
             return;
 
         FireBulletEmitter();
@@ -32,8 +32,8 @@ public class Press_Space_To_Fire : NetworkBehaviour {
 
     void FireBulletEmitter() {
         float fireTime = Time.time;
-        if ((Input.GetKeyDown("space") || (joyButton1 != null && joyButton1.Pressed)) && isLocalPlayer) {
-            bulletEmitter.CmdFire();
+        if ((Input.GetKeyDown("space") || (joyButton1 != null && joyButton1.Pressed)) && IsLocalPlayer) {
+            bulletEmitter.FireServerRpc();
         }
     }
 }

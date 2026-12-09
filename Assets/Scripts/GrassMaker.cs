@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Networking;
+using Unity.Netcode;
 
 public class GrassMaker
 {
@@ -45,7 +45,7 @@ public class GrassMaker
                 grassStrand = GameObject.Instantiate(grassBrand, strandPosition1, Quaternion.LookRotation(strandDirection)) as GameObject;
                 grassStrand.tag = "GrassBrand";
                 grassStrand.layer = 11;
-                NetworkServer.Spawn(grassStrand);
+                grassStrand.GetComponent<NetworkObject>().Spawn();
             }
 
             if (!grassBitMap[theta2][phi2]) {
@@ -56,7 +56,7 @@ public class GrassMaker
                 grassStrand2 = GameObject.Instantiate(grassBrand, strandPosition2, Quaternion.LookRotation(strandDirection2)) as GameObject;
                 grassStrand2.tag = "GrassBrand";
                 grassStrand2.layer = 11;
-                NetworkServer.Spawn(grassStrand2);
+                grassStrand2.GetComponent<NetworkObject>().Spawn();
             }
 
 
