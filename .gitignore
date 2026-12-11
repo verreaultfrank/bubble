@@ -68,3 +68,9 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 /[Aa]ssets/[Ss]treamingAssets/aa.meta
 /[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# Local editor and agent files (ADR 0001)
+.vscode/
+*.sln
+*.slnx
+.claude/worktrees/
