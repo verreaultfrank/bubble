@@ -39,7 +39,7 @@ Decided in the grilling session for issue #13. Role agents (especially the 3D/Te
 
 ## Character and skins
 
-- Any humanoid. Rigged with Mixamo, retargeted as Unity Humanoid. Small committed clip set: idle, walk, fire, hit, win, lose.
+- Any humanoid. Rigged with Mixamo, imported as a Unity Generic rig: all skins share one skeleton, so Humanoid retargeting is not needed and its extra CPU cost is avoided. Small committed clip set: idle, walk, fire, hit, win, lose.
 - Bubbles and props are rigid or procedural, not skeletal.
 - All skins share one skeleton and body proportions; a skin is a mesh, accessory, color or material swap. No skin may require a new rig. A default skin ships in the free part.
 - Mixamo terms checked in #16: selling skins looks allowed as add-on content inside the game, never as raw files; keep local copies of every rig and animation. Details: `docs/monetization.md`.
