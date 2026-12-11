@@ -1,6 +1,6 @@
 # Bubbling Bubble: Role agent roster and skill specifications
 
-Decided in the grilling session for issue #11. This is the spec the role skills are written from. Branch and PR naming, status labels, the PR template, the pre-push gate, the project-wide definition of done and the QA gate belong to #15; role skills link to that doc rather than repeat it.
+Decided in the grilling session for issue #11. This is the spec the role skills are written from. Branch and PR naming, status labels, the PR template, the pre-push Gate, the project-wide definition of done and the QA gate are in `docs/agents/workflow.md` (decided in #15); role skills link to that doc rather than repeat it.
 
 ## Roster and location
 
@@ -101,4 +101,4 @@ The Producer adds a "pick the next Ticket" step; the Game Designer adds a "quest
 
 ## Next
 
-Writing the working agreement and the 7 skills is one Ticket per file, after #15 is decided.
+Writing the working agreement and the 7 skills is one Ticket per file; workflow rules come from `docs/agents/workflow.md`.

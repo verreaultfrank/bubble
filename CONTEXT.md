@@ -117,3 +117,12 @@ An automated check run on every LevelDefinition before push: finite Bubbles, spa
 
 **ADR**:
 An architecture decision record in `docs/adr/`: one page for one hard-to-reverse technical choice. Written by the Technical Director.
+
+**Gate**:
+The local `pre-push` hook that compiles the project and runs the `PrePush` EditMode tests (Level validator included) in Unity batchmode. Docs-only pushes skip it. Details: `docs/agents/workflow.md` (decided in #15).
+
+**Definition of done**:
+The checklist every Ticket's PR meets before the Client merges it: acceptance criteria shown, Gate passed, docs and glossary updated, Assumptions and follow-ups listed, write paths respected, Handoff posted.
+
+**QA verification**:
+The QA Engineer's check of a merged code, asset or scene Ticket against its acceptance criteria, posted as a comment on the issue. Failures become new `bug` issues; QA then closes the Ticket.
