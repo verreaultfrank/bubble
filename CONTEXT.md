@@ -35,10 +35,19 @@ The look of a bubble, which changes per Environment (rubber, clay, soap, water, 
 The 12 Grass and Earth Levels, playable without paying. The paywall sits before Wind Level 1.
 
 **Full game unlock**:
-The one-time purchase that opens every Level.
+The one-time $2.99 purchase that opens every Level from Wind Level 1 on, including future Environments. Offered once after Earth Level 6, then from the locked Wind planet (#16, `docs/monetization.md`).
 
 **Skin**:
-A purchasable cosmetic look for the player character. Never affects gameplay.
+A cosmetic look for the player character. Never affects gameplay. One default skin (free), paid skins ($0.99 each, no bundle) and Earned skins.
+
+**Earned skin**:
+A Skin unlocked by Star totals (30 and 90 Stars), never sold.
+
+**Parental gate**:
+The check a parent must pass before any purchase, Restore or link-out: a multiplication written in words, answered on a keypad. Asked again for every purchase.
+
+**Parents area**:
+The gated screen holding Restore purchases, privacy policy, support contact, Rate us and Reset progress. Sound and music settings stay outside it.
 
 **Legacy prototype**:
 The earlier Unity/Netcode experiment in this repo (swords, shotgun, grass). Archived by tag, not built upon.
