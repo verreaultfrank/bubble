@@ -11,6 +11,8 @@
 # Env overrides: UNITY_PATH (path to the Unity executable), GATE_REMOTE_BASE (ref to diff new branches against).
 # Never bypass it with --no-verify.
 
+LC_ALL=C; export LC_ALL
+
 remote_name="${1:-origin}"
 remote_url="${2:-}"
 
@@ -147,24 +149,35 @@ fi
 mkdir -p Logs
 xml="$root/Logs/prepush-results.xml"   # Logs/, not Temp/: Unity clears Temp/ when it exits
 log="$root/Logs/prepush.log"
-rm -f "$xml" "$log"
+out="$root/Logs/prepush-console.log"   # Unity's console output; fatal startup errors only show here
+rm -f "$xml" "$log" "$out"
 
 say "Gate: running Unity $version EditMode PrePush tests (log: Logs/prepush.log)..."
 start=$(date +%s)
 "$unity" -batchmode -nographics -projectPath "$root" \
     -runTests -testPlatform EditMode -testCategory PrePush \
-    -testResults "$xml" -logFile "$log" < /dev/null
+    -testResults "$xml" -logFile "$log" < /dev/null > "$out" 2>&1
 code=$?
 secs=$(( $(date +%s) - start ))
 
-if [ -f "$log" ] && grep -q -i -e "another Unity instance is running" -e "Multiple Unity instances cannot open the same project" "$log"; then
-    summary "Gate: FAIL, the Unity Editor has this project open: close Unity and push again"
-    exit 1
-fi
-
 if [ ! -s "$xml" ]; then
-    if [ -f "$log" ] && grep -q -e "error CS[0-9]" -e "Scripts have compiler errors" "$log"; then
-        grep -e "error CS[0-9]" "$log" | sort -u | head -n 10 >&2
+    logtext=""
+    logtext=$(cat "$log" "$out" 2>/dev/null | tr -d '\r')
+    case "$logtext" in
+        *"another Unity instance is running"*|*"Multiple Unity instances cannot open the same project"*)
+            summary "Gate: FAIL, the Unity Editor has this project open: close Unity and push again"
+            exit 1 ;;
+    esac
+    if editor_open; then
+        summary "Gate: FAIL, the Unity Editor has this project open: close Unity and push again"
+        exit 1
+    fi
+    case "$logtext" in
+        *"error CS"[0-9]*|*"Scripts have compiler errors"*) compile_error=1 ;;
+        *) compile_error=0 ;;
+    esac
+    if [ "$compile_error" -eq 1 ]; then
+        printf '%s\n' "$logtext" | grep -e "error CS[0-9]" | sort -u | head -n 10 >&2
         summary "Gate: FAIL, compile errors, no test results (Unity exit $code), ${secs}s, see Logs/prepush.log"
     else
         summary "Gate: FAIL, no test results XML (Unity exit $code), ${secs}s, see Logs/prepush.log"
