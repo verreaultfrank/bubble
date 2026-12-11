@@ -8,10 +8,10 @@ A simple, polished, single-player 3D mobile arcade game in the spirit of the cla
 The title of the game. An original name; the game is a spiritual successor to Bubble Trouble, not a clone of its name, art or characters.
 
 **Client**:
-The human product owner. Role agents question the Client to size and scope tickets.
+The human product owner. Only the Producer and Game Designer Role agents question the Client; the Client merges every PR.
 
 **Role agent**:
-An AI agent that acts as one game-industry role (e.g. Producer, Game Designer) using that role's skill.
+An AI agent that acts as one game-industry role (e.g. Producer, Game Designer) using that role's skill in `.claude/skills/<role>/`. One role per session, one Ticket per session. Roster and remits: `docs/agents/roles.md` (decided in #11).
 
 **Planet**:
 The spherical world a level is played on. The player walks on its surface; gravity pulls everything toward its centre, so "up" is always away from the Planet's centre.
@@ -42,3 +42,15 @@ A purchasable cosmetic look for the player character. Never affects gameplay.
 
 **Legacy prototype**:
 The earlier Unity/Netcode experiment in this repo (swords, shotgun, grass). Archived by tag, not built upon.
+
+**Ticket**:
+A ready GitHub issue: one `role:<name>` label and the sections Outcome, Context, Acceptance criteria, Out of scope and Blocked by. Any role may file an issue; only the Producer makes it a ready Ticket. One Ticket is one role, one session, one PR.
+
+**Handoff**:
+The comment a role posts on its finished Ticket: what was done, its Assumptions, and follow-up Tickets filed. The next role reads it.
+
+**Assumption**:
+A small, reversible decision a role took outside its remit instead of escalating, listed in its PR for the Client to review.
+
+**Escalation**:
+How a role other than the Producer or Game Designer handles a large decision outside its remit: it asks on the issue (rules, feel, content to the Game Designer; anything else to the Producer), marks the Ticket blocked and stops.
