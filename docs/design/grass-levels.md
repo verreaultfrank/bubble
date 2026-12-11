@@ -18,23 +18,12 @@ These come from prototype #9 (`prototype/9-planet-feel`, `PlanetFeel.cs`), the o
 
 ### Baseline Bubble
 
-| Bubble size | Name | Radius | Apex | Pops to clear |
-|---|---|---|---|---|
-| 1 | Small | 0.45 m | 3.5 m | 1 |
-| 2 | Medium | 0.75 m | 5.0 m | 3 |
-| 3 | Large | 1.15 m | 6.5 m | 7 |
-| 4 | Giant | 1.6 m | 8.0 m | 15 |
-
-- **Apex** is the height of the Bubble's lowest point at the top of its bounce, measured above the surface under the Bubble when it last landed. It is the same for every bounce of that size (bounce gravity 14 m/s², so a size-2 bounce lasts about 1.7 s).
-- **Travel speed** has two steps in Grass: **slow 1.9 m/s** and **normal 3.2 m/s**, along a great circle. A Bubble keeps its speed and its great circle until it is popped.
-- **Split:** a popped Bubble of size 2 to 4 becomes two Bubbles one size smaller at the same spot. They travel along the parent's great circle, one forward and one backward, at the parent's speed, hop up briefly and then bounce at their own apex. A popped size-1 Bubble vanishes.
-- Bubbles pass through each other; they never collide with one another.
-- **Spawn:** every Bubble starts the Level at its apex, falling, with no vertical speed.
+Every Grass Bubble is the baseline Bubble kind. Its sizes, radius, apex, pops to clear, speed steps, spawn, split and overlap rules, and how apex is measured over Relief are in the Bubble behavior catalog, `docs/design/bubbles.md` (sections 1 and 3). Grass uses only the **Slow** and **Normal** speed steps, never Fast.
 
 ### Player and default Loadout
 
 - Player top speed 7 m/s; Rope (default Weapon) 14 m long, 30 m/s, fired at the Aim angle from 1.2 m above the player's feet. It reaches about 15 m above the ground the player stands on.
-- The highest point any Grass Bubble reaches is the top of a Giant at apex: 8.0 + 3.2 = 11.2 m above its ground. The Rope reaches every Bubble in every Grass Level, and the player (7 m/s) outruns every Bubble (at most 3.2 m/s). Every Grass Level is therefore winnable with the default Loadout.
+- The highest point any Grass Bubble reaches is the top of a Giant at apex, 11.2 m above its ground (`docs/design/bubbles.md`, section 3). The Rope reaches every Bubble in every Grass Level, and the player (7 m/s) outruns every Bubble (at most 3.2 m/s). Every Grass Level is therefore winnable with the default Loadout.
 - **Loadout rules for all six Levels:** no item forced, none locked, none introduced. The Level is winnable with the Rope alone; no Level relies on the default Boots or the default Skill (#59).
 
 ### Relief in Grass
@@ -42,7 +31,7 @@ These come from prototype #9 (`prototype/9-planet-feel`, `PlanetFeel.cs`), the o
 - Grass uses only **hills**, all with `blocking` off. The player walks over them, Bubbles land on them and the Rope passes over them.
 - A hill is given by its centre (see Positions), its **footprint radius** (the distance along the surface from its centre to where it meets the flat ground) and its **height** at the centre, falling smoothly to 0 at the footprint edge.
 - Grass hills are 1.0 m high with a footprint radius of 6 m, so no slope is steeper than 15°. They never slow the player and never hide a Bubble or the player from the Leash camera.
-- Because apex is measured from the ground under the Bubble, a Bubble landing on a hilltop bounces 1.0 m higher than on the flat. The player standing on the same hilltop is raised by the same 1.0 m, so Rope reach is unchanged.
+- Because apex is measured from the ground where the Bubble last landed (`docs/design/bubbles.md`, section 1.2), a Bubble landing on a hilltop bounces 1.0 m higher than on the flat. The player standing on the same hilltop is raised by the same 1.0 m, so Rope reach is unchanged.
 
 ### Positions
 
