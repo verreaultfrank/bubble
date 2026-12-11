@@ -104,6 +104,7 @@ New Environments add data plus small classes, never a central switch.
 ## Testing
 
 - One EditMode test assembly; every test in it carries the `PrePush` category and runs in the pre-push hook (#6).
+- Unity Test Framework `com.unity.test-framework` 1.6.0, the version bundled with 6000.3.30f1, pinned in `Packages/manifest.json` (#21). `Bubbling.Tests.EditMode` is Editor-only, uses the NUnit that ships with the package and compiles only with `UNITY_INCLUDE_TESTS`.
 - Covered: `SphereMath`; Simulation rules (split, fixed apex, first-pop Rope, Lives and invulnerability, Stars, Par time); the Level validator over every `LevelDefinition`; save migration.
 - Simulation code is written test-first.
 - No PlayMode tests in the gate. Feel and visuals are checked by QA in the Editor and on the Pixel 11. PlayMode tests are added only when a real regression calls for one.
