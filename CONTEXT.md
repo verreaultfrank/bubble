@@ -54,3 +54,24 @@ A small, reversible decision a role took outside its remit instead of escalating
 
 **Escalation**:
 How a role other than the Producer or Game Designer handles a large decision outside its remit: it asks on the issue (rules, feel, content to the Game Designer; anything else to the Producer), marks the Ticket blocked and stops.
+
+**Simulation**:
+The game's rules running as plain C# code at a fixed 60 Hz tick, separate from Unity scenes and physics. It holds all gameplay state; scene objects only display it and pass input in. Details: `docs/architecture.md`, ADR 0002.
+
+**LevelDefinition**:
+The data asset holding one Level's gameplay: Planet radius step, Relief features, Bubble spawns, Hazards, Par time and Loadout rules. Paired with the Level's scene, which holds only art (ADR 0005).
+
+**Relief feature**:
+One authored piece of Relief in a LevelDefinition: hill, ridge, valley or crater, with a blocking flag. The Planet's height is the sum of its features.
+
+**Bubble kind**:
+A family of Bubble behavior (baseline, Clay, Soap, Droplet, Ember...): a tuning asset plus optional behavior code in the Simulation.
+
+**Boot scene**:
+The first scene loaded, which stays loaded and holds the shared services (save, progress, purchases, audio, scene loading). The Planet map and Level scenes load on top of it.
+
+**Level validator**:
+An automated check run on every LevelDefinition before push: finite Bubbles, spawns clear of the player, a winnable Loadout, scene and asset paired.
+
+**ADR**:
+An architecture decision record in `docs/adr/`: one page for one hard-to-reverse technical choice. Written by the Technical Director.

@@ -1,0 +1,113 @@
+# Bubbling Bubble: Architecture
+
+Decided in the grilling session for issue #14. The Technical Director owns this doc; hard-to-reverse choices are in `docs/adr/`. Code style and performance rules are in `docs/code-standards.md`.
+
+## Stack
+
+| Area | Choice | ADR |
+|---|---|---|
+| Engine | Unity 6.3 LTS, pinned at 6000.3.30f1 | 0006 |
+| Rendering | URP, mobile Forward renderer, one shared toon shader, inverted-hull outlines, no real-time shadows | 0003 |
+| Input | Input System package with EnhancedTouch; old Input Manager off | 0004 |
+| Gameplay | Our own fixed-tick Simulation in pure C#; no PhysX for gameplay | 0002 |
+| Level data | One `LevelDefinition` ScriptableObject per Level; Relief as analytic features | 0005 |
+| Packages | Unity first-party plus Unity IAP; anything else needs an ADR | 0006 |
+| Starting point | Legacy prototype tagged `legacy-prototype` and removed | 0001 |
+
+## Project layout and assemblies
+
+```
+Assets/
+  Art/              3D/Technical Artist: one folder per Environment kit (Art/Grass/, Art/Earth/...), plus Art/Shared/
+  Code/
+    Simulation/     Bubbling.Simulation
+    Game/           Bubbling.Game
+    Platform/       Bubbling.Platform
+    Editor/         Bubbling.Editor (Editor-only)
+  Levels/
+    Grass/          Grass1.unity + Grass1.asset (LevelDefinition), ...
+    ...
+  Scenes/           Boot.unity, PlanetMap.unity
+  Tests/
+    EditMode/       Bubbling.Tests.EditMode
+```
+
+| Assembly | Holds | May reference |
+|---|---|---|
+| `Bubbling.Simulation` | Rules, `SphereMath`, Bubble/Rope/player/Hazard state, the tick, Bubble kinds' behavior hooks, Level validator logic | `UnityEngine` math types only (no `MonoBehaviour`, `GameObject`, `Time`, PhysX) |
+| `Bubbling.Platform` | Save, IAP, parental gate logic, platform queries | Simulation (for data types) |
+| `Bubbling.Game` | Scene entry components, views, input, camera, HUD, Planet map, audio playback, dev overlay | Simulation, Platform |
+| `Bubbling.Editor` | Relief mesh baking, Level tools, validator menu | All of the above |
+| `Bubbling.Tests.EditMode` | The `PrePush` suite | Simulation, Platform, Editor |
+
+References point one way only: Game → Platform → Simulation. Simulation references nothing of ours.
+
+Namespaces match folders under `Bubbling.*` (e.g. `Bubbling.Simulation.Bubbles`).
+
+## The Simulation
+
+- Plain C# objects. One `LevelSimulation` instance per Level attempt, built from a `LevelDefinition`.
+- Steps at a fixed **60 Hz**. The Game layer runs an accumulator and calls `Step(input)` zero or more times per frame; views interpolate between the previous and current state. Pause stops stepping.
+- Input arrives as a small struct per tick (move vector, fire pressed). The Simulation never reads devices, clocks or scenes.
+- Output is state the views read (positions, sizes, Lives, Bubbles remaining, elapsed ticks) plus events (Bubble popped, split, player hit, Level cleared) for VFX, audio and HUD.
+- Repeatable on the same device for the same input; no cross-device determinism.
+
+### Spherical-world math
+
+- The Planet's centre is the world origin.
+- A position is a **unit direction from the centre plus a height** above the surface.
+- Surface motion rotates the direction about an axis, so paths follow great circles. Each object carries a tangent frame (up, forward, right); "up" is always the direction away from the centre.
+- A Bubble's motion is sideways travel (angular velocity along a great circle) plus a vertical bounce with its apex fixed by its Bubble kind.
+- Surface height at a direction = Planet radius + Relief height function (ADR 0005).
+- All of it lives in a static `SphereMath` class with full test coverage. No latitude/longitude anywhere.
+
+### Collisions
+
+Simple shape tests inside the Simulation: Rope (a segment along the Aim angle) against Bubble spheres, Bubble against the player's capsule, objects against blocking Relief via the height function. The Rope pops the first Bubble hit along its length.
+
+## Extension hooks: Bubbles, Hazards, items
+
+New Environments add data plus small classes, never a central switch.
+
+- **Bubble kind:** a `BubbleKind` asset with the tuning (apex per size, speed, split count, material and VFX references), plus an optional behavior class in Simulation implementing hooks such as `OnTick`, `OnLand`, `OnPopped` and `OnSplit` (Clay rolling, Droplet splitting into 3, Ember growing). The Level 1 baseline Bubble is a kind with no behavior class.
+- **Hazard:** a zone shape (on the sphere) plus an effect hook (push, slow, block, redirect). Hazards never touch Lives.
+- **Loadout item:** a modifier the Simulation applies to the player or Weapon (speed, slope penalty, Rope range). The Weapon owns Rope range.
+
+## Levels
+
+- Every Level is its own scene with its own Planet (#12), paired with one `LevelDefinition` in the same folder.
+- The scene holds art only, plus one `LevelEntry` component referencing its `LevelDefinition`.
+- Relief: a list of features in the `LevelDefinition` (hill, ridge along an arc, valley, crater), each with position, size, height and a `blocking` flag. An Editor tool bakes the Planet mesh from them; the Environment kit gives blocking features a distinct look.
+- **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, a Loadout that allows a win, and that each scene and asset are paired.
+
+## Scene flow and services
+
+- **Boot** loads first and stays loaded. It creates the plain C# services: `SaveService`, `ProgressService`, `PurchaseService` (Unity IAP, behind the parental gate), `AudioService`, `SceneLoader`.
+- The **Planet map** scene and each **Level** scene are loaded additively on top and swapped by `SceneLoader`.
+- Each scene has one entry component (`PlanetMapEntry`, `LevelEntry`) that takes the services it needs from Boot and passes them down explicitly (constructor or `Init` method).
+- No other singletons, no `DontDestroyOnLoad` objects besides Boot, no `FindObjectOfType` or `Find`.
+- In the Editor, pressing Play in any Level scene loads Boot automatically first.
+
+## Save data
+
+- One JSON file in `Application.persistentDataPath`, with a `version` field: unlocked Levels, Stars, equipped Loadout and Skin, settings.
+- Written atomically: write a temp file, then replace the old one.
+- Migration functions upgrade old versions on load; each one has a test.
+- Purchases are never trusted from the save: entitlement always comes from Unity IAP and Restore.
+- No cloud save, no accounts (kids rules, #3).
+
+## Text
+
+- English only at launch. Every player-facing string lives in one `Strings` table; nothing hard-coded in scenes or prefabs.
+- Icons first, text only when truly needed (#12).
+
+## Testing
+
+- One EditMode test assembly; every test in it carries the `PrePush` category and runs in the pre-push hook (#6).
+- Covered: `SphereMath`; Simulation rules (split, fixed apex, first-pop Rope, Lives and invulnerability, Stars, Par time); the Level validator over every `LevelDefinition`; save migration.
+- Simulation code is written test-first.
+- No PlayMode tests in the gate. Feel and visuals are checked by QA in the Editor and on the Pixel 11. PlayMode tests are added only when a real regression calls for one.
+
+## Dev overlay
+
+A debug overlay (level select, pop all, slow motion, tick counter, FPS), compiled only into Editor and Development builds with `#if UNITY_EDITOR || DEVELOPMENT_BUILD`. It never ships in a store build.
