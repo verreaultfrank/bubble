@@ -23,7 +23,7 @@ A themed set of levels with its own Planet look and rules: Grass, Earth, Wind, W
 One handcrafted bubble-clearing challenge on a Planet, belonging to one Environment.
 
 **Aim angle**:
-The adjustable direction the player fires in, relative to local "up" on the Planet.
+The fixed direction the Rope fires in: almost straight up, about 80° above the horizon, leaning toward the player's facing. The player cannot adjust it; the right thumb only fires (decided in prototype #9, replacing the continuous aim from #10).
 
 **Relief**:
 The topography of a Planet (hills, ridges, valleys), authored as height data. A level-design tool, not just decoration. Relief that blocks or bounces gameplay objects must look different from decorative relief.
@@ -32,7 +32,7 @@ The topography of a Planet (hills, ridges, valleys), authored as height data. A 
 The look of a bubble, which changes per Environment (rubber, clay, soap, water, ember...). Each distinct bubble behavior gets a distinct material. Style details in `docs/art-style.md`.
 
 **Free levels**:
-The first few Levels, playable without paying.
+The 12 Grass and Earth Levels, playable without paying. The paywall sits before Wind Level 1.
 
 **Full game unlock**:
 The one-time purchase that opens every Level.
@@ -42,6 +42,48 @@ A purchasable cosmetic look for the player character. Never affects gameplay.
 
 **Legacy prototype**:
 The earlier Unity/Netcode experiment in this repo (swords, shotgun, grass). Archived by tag, not built upon.
+
+**Rope**:
+The default Weapon: the player's projectile (the "harpoon"). Grows along the Aim angle, pops the first Bubble it touches and retracts; also retracts at its maximum length or on blocking Relief. One Rope at a time. Range belongs to the Weapon; Levels do not override it (#12).
+
+**Bubble invariants**:
+Rules true for every Bubble in every Environment: the Rope can always pop it (temporary immunity is allowed only with a visible tell), touching the player always costs a life, and every Level is winnable with a finite number of Bubbles. Beyond the Level 1 baseline (4 sizes, 1-to-2 split, fixed-apex bounce), Bubble behavior is open-ended and set per Level or Environment.
+
+**Life**:
+The player has 3 per Level attempt, reset at each Level start. A hit gives 1.5 s of invulnerability (not extended by overlap); Bubbles keep moving. At zero, "Try again" restarts the Level with no penalty. No assists, no skipping.
+
+**Loadout**:
+The player's equipped item in each of three Slots (Weapon, Boots, Skill), chosen before each Level. Every Slot has a default; items are earned through the campaign, never sold; a Level may force or lock items and introduces new items at its start. Every Level is winnable with the Loadout it allows.
+
+**Star**:
+The Level result, shown only at the end: 1 for clearing, 2 for clearing without losing a life, 3 for that within the Level's Par time. Stars never gate progress.
+
+**Par time**:
+The per-Level time target for the third Star. Never causes failure.
+
+**Playfield**:
+The whole Planet surface: reachable by the player and Bubbles. The HUD shows a remaining-Bubbles counter, plus an edge arrow to the nearest Bubble when none is on screen.
+
+**Leash camera**:
+The gameplay camera. It sits on a high sphere around the Planet, looks at the Planet's centre, and follows the player only once they move past a leash angle. Inherited from the Legacy prototype and chosen in prototype #9.
+
+**Bubble shadow**:
+A blob shadow drawn straight under each Bubble on the Planet surface, so the player can line up under it. There are no real-time light shadows in gameplay; they confuse alignment.
+
+**Signature mechanic**:
+The one system an Environment is built around (Grass: baseline rules, Earth: Relief, Wind: gusts and wind zones, Water: water zones and ice, Fire: hazards that hinder, Final: remixes). Each Environment except Grass and Final also adds one new Bubble behavior at its Level 1. Details: `docs/level-framework.md`.
+
+**Level template**:
+The 6-step ladder every Environment's Levels follow: Introduce, Practice, Twist, Remix, Pressure, Finale. The Environment's earned item is introduced, forced, at the Twist.
+
+**Difficulty lever**:
+A knob a Level designer turns to set difficulty: Bubble count and sizes, Bubble speed and bounce apex, Planet radius (small, medium, large), Relief, and Environment hazards, zones and mechanics. Loadout forcing and Par time are not difficulty levers.
+
+**Hazard**:
+An Environment obstacle or zone (gust, water zone, heat vent, lava crack). It only hinders (push, slow, block, redirect) and never costs a Life; only Bubbles do.
+
+**Grip Boots**:
+The Earth item (Boots slot): no slowdown on steep Relief, and the player runs faster. The only earned item in the Free levels.
 
 **Ticket**:
 A ready GitHub issue: one `role:<name>` label and the sections Outcome, Context, Acceptance criteria, Out of scope and Blocked by. Any role may file an issue; only the Producer makes it a ready Ticket. One Ticket is one role, one session, one PR.
