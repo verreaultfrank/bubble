@@ -1,29 +1,30 @@
 // PROTOTYPE - throwaway. Answers issue #9 (planet gameplay feel). Do not build on this code.
-// Builds everything at runtime: planet, player, bubbles, rope, camera, HUD and the variant switcher.
+// Builds everything at runtime: planet, player, bubbles, rope, camera, HUD and the option bar.
+// Round 2 (Client feedback): fixed near-vertical aim, legacy leash camera only, no jump,
+// instant turning that costs momentum on sharp direction changes, blob shadow under bubbles, no hills.
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace PlanetFeelPrototype
 {
-    public enum AimScheme { DragRelease, SliderButton, HoldSweep, SwipeJump }
-    public enum CamMode { Chase, Side, TopDown, LegacyLeash }
     public enum ArrowMode { Off, Nearest, All }
 
     public class PlanetFeel : MonoBehaviour
     {
-        // ---------- variants (switched from the top bar) ----------
-        AimScheme aim = AimScheme.DragRelease;
-        CamMode camMode = CamMode.Chase;
+        // ---------- options (top bar) ----------
         ArrowMode arrows = ArrowMode.Nearest;
-        bool shadows = true, tethers = false, glow = false, hideHills = true, aimGuide = true;
+        bool tethers = false, glow = false, aimGuide = true;
         readonly float[] radii = { 12f, 20f, 30f }; int radiusIdx = 1;
         readonly float[] speeds = { 0.6f, 1f, 1.4f }; int speedIdx = 1;
         readonly string[] levelNames = { "1 big", "2 big", "4 big" }; int levelIdx = 1;
         float R => radii[radiusIdx];
 
         // ---------- tuning ----------
-        const float PlayerMaxSpeed = 7f, PlayerAccel = 30f, PlayerDecel = 40f, JumpSpeed = 9f, PlayerGravity = 25f;
+        const float AimAngle = 10f; // fixed: degrees from local up toward the facing (= 80° above the horizon)
+        const float PlayerMaxSpeed = 7f, PlayerAccel = 30f, PlayerDecel = 40f;
+        const float SharpTurnDeg = 20f; // a direction change above this in one step costs momentum (speed *= cos(angle))
         const float RopeSpeed = 30f, RopeMaxLength = 14f, InvulnTime = 1.5f;
+        const float LeashDeg = 18f; // legacy camera follows only once the player is this far off its axis
         static readonly float[] BubbleRadius = { 0.45f, 0.75f, 1.15f, 1.6f };
         static readonly float[] BubbleApex = { 3.5f, 5f, 6.5f, 8f };
         static readonly Color[] BubbleColor = {
@@ -33,14 +34,11 @@ namespace PlanetFeelPrototype
         // ---------- world ----------
         GameObject root;
         Camera cam; Light sun;
-        readonly List<(Vector3 c, float r, Renderer rend)> hills = new List<(Vector3, float, Renderer)>();
 
         // ---------- player ----------
-        Vector3 pN, pF, pV, camF; // up, facing, tangent velocity, camera tangent reference
-        float pAlt, pVAlt;
+        Vector3 pN, pF, pV; // up, facing, tangent velocity
         GameObject player; Renderer[] playerRends;
         int lives; float invulnUntil, levelTime;
-        float aimAngle = 25f; // degrees from local up; 0 = straight up, 90 = horizon
         enum GameState { Playing, Won, Lost }
         GameState state;
 
@@ -59,11 +57,11 @@ namespace PlanetFeelPrototype
         readonly List<Bubble> bubbles = new List<Bubble>();
 
         // ---------- camera ----------
-        Vector3 legacyCamDir = Vector3.up;
+        Vector3 camDir = Vector3.up;
 
         // ---------- input ----------
-        enum Role { Ignore, Joy, Aim, Slider, Fire, Jump }
-        class Ptr { public Role role; public Vector2 start, pos; public float t0, startAngle, sweepT; public bool cancelled; }
+        enum Role { Ignore, Joy, Fire }
+        class Ptr { public Role role; public Vector2 start, pos; }
         readonly Dictionary<int, Ptr> ptrs = new Dictionary<int, Ptr>();
         Vector2 joy; Vector2? forcedJoy;
         string lastEvent = "-";
@@ -71,7 +69,7 @@ namespace PlanetFeelPrototype
         // ---------- GUI ----------
         Texture2D texDisc, texRing, texTri, texWhite;
         float W => Screen.width; float H => Screen.height;
-        float BarH => H * 0.13f;
+        float BarH => H * 0.07f;
 
         // =====================================================================
         void Start()
@@ -83,12 +81,13 @@ namespace PlanetFeelPrototype
             cam.backgroundColor = new Color(0.55f, 0.8f, 1f);
             cam.nearClipPlane = 0.2f; cam.farClipPlane = 500f; cam.fieldOfView = 60f;
             sun = FindFirstObjectByType<Light>();
+            if (sun) sun.shadows = LightShadows.None; // real-time shadows from the sun confused alignment; only blob shadows remain
             baseMat = baseMaterial ? baseMaterial : new Material(Shader.Find("Standard"));
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.55f, 0.55f, 0.6f);
             texDisc = MakeCircleTex(false); texRing = MakeCircleTex(true); texTri = MakeTriTex(); texWhite = Texture2D.whiteTexture;
             BuildWorld();
-            // Smoke check: "-pfshot <dir>" walks forward, fires, screenshots each camera mode and quits.
+            // Smoke check: "-pfshot <dir>" walks, turns sharply, fires, takes screenshots and quits.
             var args = System.Environment.GetCommandLineArgs();
             int i = System.Array.IndexOf(args, "-pfshot");
             if (i >= 0 && i + 1 < args.Length) StartCoroutine(SmokeShots(args[i + 1]));
@@ -96,14 +95,14 @@ namespace PlanetFeelPrototype
 
         System.Collections.IEnumerator SmokeShots(string dir)
         {
-            foreach (CamMode m in System.Enum.GetValues(typeof(CamMode)))
+            Vector2[] moves = { new Vector2(0f, 1f), new Vector2(1f, 0f), new Vector2(0f, -1f) };
+            for (int k = 0; k < moves.Length; k++)
             {
-                camMode = m; tethers = m == CamMode.Side; aimAngle = 30f;
                 float t = Time.time;
-                while (Time.time - t < 2.5f) { forcedJoy = new Vector2(0.3f, 1f); yield return null; }
+                while (Time.time - t < 2f) { forcedJoy = moves[k]; yield return null; }
                 Fire();
                 yield return new WaitForSeconds(0.25f);
-                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"pf_{m}.png"));
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, $"pf_round2_{k}.png"));
                 yield return null;
             }
             Debug.Log($"SMOKE done: bubbles={bubbles.Count} lives={lives} state={state}");
@@ -122,7 +121,9 @@ namespace PlanetFeelPrototype
         {
             var g = GameObject.CreatePrimitive(t);
             Destroy(g.GetComponent<Collider>());
-            g.GetComponent<Renderer>().sharedMaterial = Mat(c);
+            var r = g.GetComponent<Renderer>();
+            r.sharedMaterial = Mat(c);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
             g.transform.SetParent(parent, false);
             return g;
         }
@@ -138,25 +139,11 @@ namespace PlanetFeelPrototype
         void BuildWorld()
         {
             if (root) Destroy(root);
-            hills.Clear(); bubbles.Clear();
+            bubbles.Clear();
             root = new GameObject("PROTOTYPE_World");
 
             var planet = Prim(PrimitiveType.Sphere, new Color(0.35f, 0.78f, 0.3f), root.transform);
             planet.name = "Planet"; planet.transform.localScale = Vector3.one * R * 2f;
-
-            // Decorative hills (no collision) to test occlusion
-            var rng = new System.Random(9);
-            for (int i = 0; i < 12; i++)
-            {
-                var n = new Vector3((float)rng.NextDouble() * 2 - 1, (float)rng.NextDouble() * 2 - 1, (float)rng.NextDouble() * 2 - 1).normalized;
-                if (Vector3.Angle(n, Vector3.up) < 12f) continue; // keep the spawn clear
-                float hr = R * 0.18f;
-                var h = Prim(PrimitiveType.Sphere, new Color(0.25f, 0.6f, 0.25f), root.transform);
-                h.name = "Hill(decorative)";
-                var c = n * (R - hr * 0.4f);
-                h.transform.position = c; h.transform.localScale = Vector3.one * hr * 2f;
-                hills.Add((c, hr, h.GetComponent<Renderer>()));
-            }
 
             player = new GameObject("Player");
             player.transform.SetParent(root.transform, false);
@@ -168,16 +155,14 @@ namespace PlanetFeelPrototype
 
             ropeLine = Line(new Color(1f, 1f, 0.85f), 0.14f, root.transform);
             guideLine = Line(new Color(1f, 1f, 1f, 0.45f), 0.05f, root.transform);
-            legacyCamDir = Vector3.up;
             StartLevel();
-            SnapCamera();
         }
 
         void StartLevel()
         {
             foreach (var b in bubbles) { Destroy(b.go); Destroy(b.shadow); Destroy(b.tether.gameObject); }
             bubbles.Clear();
-            pN = Vector3.up; pF = Vector3.forward; camF = pF; pV = Vector3.zero; pAlt = 0; pVAlt = 0;
+            pN = Vector3.up; pF = Vector3.forward; pV = Vector3.zero;
             lives = 3; invulnUntil = 0; levelTime = 0; ropeActive = false; state = GameState.Playing;
             Vector3 At(float deg, Vector3 axis) => Quaternion.AngleAxis(deg, axis) * Vector3.up;
             switch (levelIdx)
@@ -188,6 +173,7 @@ namespace PlanetFeelPrototype
                     SpawnBubble(3, At(40, Vector3.right)); SpawnBubble(3, At(-40, Vector3.right));
                     SpawnBubble(3, At(40, Vector3.forward)); SpawnBubble(3, At(-40, Vector3.forward)); break;
             }
+            SnapCamera();
         }
 
         void SpawnBubble(int size, Vector3 n, Vector3? dir = null, float alt = -1, float vAlt = 0)
@@ -217,14 +203,14 @@ namespace PlanetFeelPrototype
         }
         static Vector3 Tangent(Vector3 v, Vector3 n) => Vector3.ProjectOnPlane(v, n);
 
-        Vector3 PlayerPos => pN * (R + pAlt);
-        Vector3 AimDir => (Mathf.Cos(aimAngle * Mathf.Deg2Rad) * pN + Mathf.Sin(aimAngle * Mathf.Deg2Rad) * pF).normalized;
+        Vector3 PlayerPos => pN * R;
+        Vector3 AimDir => (Mathf.Cos(AimAngle * Mathf.Deg2Rad) * pN + Mathf.Sin(AimAngle * Mathf.Deg2Rad) * pF).normalized;
 
         // =====================================================================
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            HandleInput(dt);
+            HandleInput();
             if (state == GameState.Playing)
             {
                 levelTime += dt;
@@ -244,41 +230,28 @@ namespace PlanetFeelPrototype
             Vector3 cf = Tangent(cam.transform.forward + cam.transform.up, pN).normalized;
             Vector3 target = (cr * joy.x + cf * joy.y) * PlayerMaxSpeed;
 
-            // Momentum: the faster you go (the further you drag) the slower you can turn
+            // Instant turning, but a sharp direction change costs momentum
             float curS = pV.magnitude, tgtS = target.magnitude;
-            Vector3 curDir = curS > 0.01f ? pV / curS : (tgtS > 0.01f ? target / tgtS : pF);
+            Vector3 dir = curS > 0.01f ? pV / curS : pF;
             if (tgtS > 0.01f)
             {
-                float turnDeg = Mathf.Lerp(900f, 200f, curS / PlayerMaxSpeed) * dt;
-                curDir = Vector3.RotateTowards(curDir, target / tgtS, turnDeg * Mathf.Deg2Rad, 0f);
+                Vector3 newDir = target / tgtS;
+                float turn = Vector3.Angle(dir, newDir);
+                if (turn > SharpTurnDeg) { curS *= Mathf.Max(0f, Mathf.Cos(turn * Mathf.Deg2Rad)); lastEvent = $"sharp turn {turn:0}°"; }
+                dir = newDir; pF = newDir;
             }
             curS = Mathf.MoveTowards(curS, tgtS, (tgtS > curS ? PlayerAccel : PlayerDecel) * dt);
-            pV = curDir * curS;
-            if (curS > 0.3f) pF = curDir;
+            pV = dir * curS;
 
             var q = SurfaceStep(ref pN, pV * dt);
-            pV = Tangent(q * pV, pN); pF = Tangent(q * pF, pN).normalized; camF = Tangent(q * camF, pN).normalized;
-
-            // Jump / radial gravity
-            pVAlt -= PlayerGravity * dt; pAlt += pVAlt * dt;
-            if (pAlt <= 0) { pAlt = 0; pVAlt = 0; }
-
-            // Chase camera slowly realigns behind the facing; other modes keep their own heading
-            if (camMode == CamMode.Chase && curS > 0.5f)
-                camF = Vector3.Slerp(camF, pF, 1f - Mathf.Exp(-2.5f * dt)).normalized;
-        }
-
-        void Jump()
-        {
-            if (state != GameState.Playing) return;
-            if (pAlt <= 0.01f) { pVAlt = JumpSpeed; lastEvent = "jump"; }
+            pV = Tangent(q * pV, pN); pF = Tangent(q * pF, pN).normalized;
         }
 
         void Fire()
         {
             if (state != GameState.Playing || ropeActive) return;
             ropeActive = true; ropeOrigin = PlayerPos + pN * 1.2f; ropeDir = AimDir; ropeLen = 0;
-            lastEvent = $"fire @ {aimAngle:0}°";
+            lastEvent = "fire";
         }
 
         void UpdateRope(float dt)
@@ -363,94 +336,54 @@ namespace PlanetFeelPrototype
                 }
                 b.mat.color = Color.Lerp(BubbleColor[b.size], Color.white, glowK);
 
-                b.shadow.SetActive(shadows);
-                if (shadows)
-                {
-                    float k = Mathf.Clamp01(b.alt / maxApex);
-                    float s = BubbleRadius[b.size] * 2f * Mathf.Lerp(1.1f, 0.7f, k);
-                    b.shadow.transform.SetPositionAndRotation(b.n * (R + 0.03f), Quaternion.FromToRotation(Vector3.up, b.n));
-                    b.shadow.transform.localScale = new Vector3(s, 0.005f, s);
-                    b.shadowMat.color = new Color(0, 0, 0, Mathf.Lerp(0.5f, 0.2f, k));
-                }
+                // Blob shadow straight under the bubble (always on): helps the player line up under it
+                float k = Mathf.Clamp01(b.alt / maxApex);
+                float s = BubbleRadius[b.size] * 2f * Mathf.Lerp(1.1f, 0.7f, k);
+                b.shadow.transform.SetPositionAndRotation(b.n * (R + 0.03f), Quaternion.FromToRotation(Vector3.up, b.n));
+                b.shadow.transform.localScale = new Vector3(s, 0.005f, s);
+                b.shadowMat.color = new Color(0, 0, 0, Mathf.Lerp(0.5f, 0.2f, k));
+
                 b.tether.enabled = tethers;
                 if (tethers) { b.tether.SetPosition(0, b.n * R); b.tether.SetPosition(1, c - b.n * BubbleRadius[b.size]); }
             }
         }
 
+        // Legacy leash camera: on a high sphere, looking at the planet centre, follows only past the leash angle
         void LateUpdate()
         {
-            Vector3 p = PlayerPos, n = pN;
-            Vector3 camRight = Vector3.Cross(n, camF);
-            Vector3 pos, look, up;
-            switch (camMode)
-            {
-                case CamMode.Chase:
-                    pos = p - camF * 9f * Mathf.Cos(25f * Mathf.Deg2Rad) + n * (9f * Mathf.Sin(25f * Mathf.Deg2Rad) + 1.5f);
-                    look = p + n * 3f; up = n; break;
-                case CamMode.Side:
-                    pos = p + camRight * 15f + n * 4f; look = p + n * 4.5f; up = n; break;
-                case CamMode.TopDown:
-                    pos = p + n * 24f - camF * 7f; look = p; up = camF; break;
-                default: // LegacyLeash: camera on a high sphere looking at the planet centre, follows only past a leash
-                    float leash = 18f;
-                    float ang = Vector3.Angle(legacyCamDir, n);
-                    if (ang > leash) legacyCamDir = Vector3.RotateTowards(legacyCamDir, n, (ang - leash) * Mathf.Deg2Rad, 0f).normalized;
-                    pos = legacyCamDir * (R * 2.5f + 10f); look = Vector3.zero;
-                    up = Vector3.ProjectOnPlane(cam.transform.up, legacyCamDir).normalized; break;
-            }
+            Vector3 n = pN;
+            float ang = Vector3.Angle(camDir, n);
+            if (ang > LeashDeg) camDir = Vector3.RotateTowards(camDir, n, (ang - LeashDeg) * Mathf.Deg2Rad, 0f).normalized;
+            Vector3 pos = camDir * (R * 2.5f + 10f);
+            Vector3 up = Vector3.ProjectOnPlane(cam.transform.up, camDir);
+            if (up.sqrMagnitude < 1e-4f) up = Vector3.ProjectOnPlane(Vector3.forward, camDir);
             float k = 1f - Mathf.Exp(-8f * Time.deltaTime);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, k);
-            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(look - cam.transform.position, up), k);
+            cam.transform.rotation = Quaternion.Slerp(cam.transform.rotation, Quaternion.LookRotation(-cam.transform.position, up.normalized), k);
 
-            if (sun) sun.transform.rotation = Quaternion.LookRotation(-(n + camF * 0.4f - camRight * 0.5f).normalized, camF);
-
-            // Hide hills that occlude the player or a bubble
-            foreach (var h in hills)
-            {
-                bool occl = false;
-                if (hideHills)
-                {
-                    Vector3 cp = cam.transform.position;
-                    occl = DistPointSegment(h.c, cp, p + n) < h.r;
-                    foreach (var b in bubbles) if (!occl && DistPointSegment(h.c, cp, b.Center(R)) < h.r) occl = true;
-                }
-                h.rend.enabled = !occl;
-            }
+            if (sun) sun.transform.rotation = Quaternion.LookRotation(-camDir, up.normalized);
         }
 
         void SnapCamera()
         {
-            for (int i = 0; i < 60; i++) LateUpdate(); // converge the smoothed camera on (re)start
+            if (!cam) return;
+            camDir = pN;
+            cam.transform.position = camDir * (R * 2.5f + 10f);
+            cam.transform.rotation = Quaternion.LookRotation(-camDir, Vector3.forward);
         }
 
         // =====================================================================
-        // Input: touches (or the mouse as one finger) + keyboard fallback
-        Vector2 FireCenter => new Vector2(W - H * 0.16f, H * 0.2f);
-        float FireR => H * 0.11f;
-        Vector2 JumpCenter => aim == AimScheme.DragRelease ? new Vector2(W - H * 0.12f, H * 0.14f) : new Vector2(W - H * 0.4f, H * 0.12f);
-        float JumpR => H * 0.075f;
-        Rect SliderRect => new Rect(W - H * 0.1f, H * 0.38f, H * 0.07f, H * 0.4f); // screen coords, origin bottom-left
+        // Input: left half = floating move stick, right half = fire (touches, or the mouse as one finger) + keyboard
+        Vector2 FireCenter => new Vector2(W - H * 0.18f, H * 0.22f);
+        float FireR => H * 0.12f;
 
         Role Classify(Vector2 pos)
         {
             if (pos.y > H - BarH || state != GameState.Playing) return Role.Ignore;
-            if (pos.x < W * 0.5f) return Role.Joy;
-            bool inJump = Vector2.Distance(pos, JumpCenter) < JumpR * 1.2f;
-            bool inFire = Vector2.Distance(pos, FireCenter) < FireR * 1.2f;
-            switch (aim)
-            {
-                case AimScheme.DragRelease: return inJump ? Role.Jump : Role.Aim;
-                case AimScheme.SwipeJump: return Role.Aim;
-                case AimScheme.SliderButton:
-                    if (inJump) return Role.Jump; if (inFire) return Role.Fire;
-                    var sr = SliderRect; sr.xMin -= H * 0.05f; sr.xMax += H * 0.05f;
-                    return sr.Contains(pos) ? Role.Slider : Role.Ignore;
-                default: // HoldSweep
-                    if (inJump) return Role.Jump; return inFire ? Role.Fire : Role.Ignore;
-            }
+            return pos.x < W * 0.5f ? Role.Joy : Role.Fire;
         }
 
-        void HandleInput(float dt)
+        void HandleInput()
         {
             var events = new List<(int id, Vector2 pos, TouchPhase ph)>();
             for (int i = 0; i < Input.touchCount; i++) { var t = Input.GetTouch(i); events.Add((t.fingerId, t.position, t.phase)); }
@@ -466,37 +399,14 @@ namespace PlanetFeelPrototype
             {
                 if (e.ph == TouchPhase.Began)
                 {
-                    var p = new Ptr { role = Classify(e.pos), start = e.pos, pos = e.pos, t0 = Time.time, startAngle = aimAngle };
+                    var p = new Ptr { role = Classify(e.pos), start = e.pos, pos = e.pos };
                     ptrs[e.id] = p;
-                    if (p.role == Role.Jump) Jump();
-                    if (p.role == Role.Fire && aim == AimScheme.SliderButton) Fire();
-                    if (p.role == Role.Slider) SetAimFromSlider(e.pos);
+                    if (p.role == Role.Fire) Fire();
                     continue;
                 }
                 if (!ptrs.TryGetValue(e.id, out var ptr)) continue;
                 ptr.pos = e.pos;
-                bool ended = e.ph == TouchPhase.Ended || e.ph == TouchPhase.Canceled;
-                float dy = e.pos.y - ptr.start.y;
-                switch (ptr.role)
-                {
-                    case Role.Aim:
-                        if (ptr.cancelled) break;
-                        if (aim == AimScheme.SwipeJump && Time.time - ptr.t0 < 0.18f && dy > H * 0.07f)
-                        { ptr.cancelled = true; aimAngle = ptr.startAngle; Jump(); break; }
-                        aimAngle = Mathf.Clamp(ptr.startAngle - dy / (H * 0.35f) * 90f, 0f, 90f);
-                        if (ended) Fire();
-                        break;
-                    case Role.Slider: SetAimFromSlider(e.pos); break;
-                    case Role.Fire:
-                        if (aim == AimScheme.HoldSweep)
-                        {
-                            ptr.sweepT += dt;
-                            aimAngle = 90f - Mathf.PingPong(ptr.sweepT * 110f, 90f);
-                            if (ended) Fire();
-                        }
-                        break;
-                }
-                if (ended) ptrs.Remove(e.id);
+                if (e.ph == TouchPhase.Ended || e.ph == TouchPhase.Canceled) ptrs.Remove(e.id);
             }
 
             joy = Vector2.zero;
@@ -506,17 +416,8 @@ namespace PlanetFeelPrototype
             if (kb.sqrMagnitude > 0) joy = Vector2.ClampMagnitude(kb, 1f);
             if (forcedJoy.HasValue) joy = forcedJoy.Value;
 
-            if (Input.GetKeyDown(KeyCode.Space)) Jump();
-            if (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)) Fire();
-            if (Input.GetKey(KeyCode.Q)) aimAngle = Mathf.Clamp(aimAngle + 70f * dt, 0, 90);
-            if (Input.GetKey(KeyCode.E)) aimAngle = Mathf.Clamp(aimAngle - 70f * dt, 0, 90);
-            if (Input.GetKeyDown(KeyCode.R)) { StartLevel(); SnapCamera(); }
-        }
-
-        void SetAimFromSlider(Vector2 pos)
-        {
-            var r = SliderRect;
-            aimAngle = Mathf.Lerp(90f, 0f, Mathf.Clamp01((pos.y - r.yMin) / r.height)); // top = straight up
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.Return)) Fire();
+            if (Input.GetKeyDown(KeyCode.R)) StartLevel();
         }
 
         // =====================================================================
@@ -536,56 +437,36 @@ namespace PlanetFeelPrototype
             DrawControls();
             DrawArrows();
 
-            // HUD
-            Shadowed(new Rect(H * 0.03f, BarH + 8, W * 0.5f, H * 0.06f), $"Lives {new string('♥', Mathf.Max(lives, 0))}   Bubbles {bubbles.Count}   {levelTime:0.0}s", label);
-            Shadowed(new Rect(W * 0.5f - H * 0.2f, BarH + 8, H * 0.4f, H * 0.06f), $"Aim {aimAngle:0}°", label);
+            Shadowed(new Rect(H * 0.03f, BarH + 8, W * 0.6f, H * 0.06f), $"Lives {new string('♥', Mathf.Max(lives, 0))}   Bubbles {bubbles.Count}   {levelTime:0.0}s", label);
 
             // State readout (surface the state)
-            string st = $"aim={aim} cam={camMode} arrows={arrows}\n" +
-                        $"speed={pV.magnitude:0.0} alt={pAlt:0.0} joy=({joy.x:0.00},{joy.y:0.00}) rope={(ropeActive ? ropeLen.ToString("0.0") : "-")}\n" +
+            string st = $"aim fixed {90 - AimAngle:0}° above horizon   arrows={arrows}\n" +
+                        $"speed={pV.magnitude:0.0} joy=({joy.x:0.00},{joy.y:0.00}) rope={(ropeActive ? ropeLen.ToString("0.0") : "-")}\n" +
                         $"R={R} bubbleSpeed={speeds[speedIdx]}x  last={lastEvent}  fingers={ptrs.Count}";
             Shadowed(new Rect(H * 0.03f, H - H * 0.17f, W * 0.45f, H * 0.16f), st, small);
-            Shadowed(new Rect(W * 0.3f, H - H * 0.07f, W * 0.4f, H * 0.07f), SchemeHelp(), small);
+            Shadowed(new Rect(W * 0.3f, H - H * 0.07f, W * 0.4f, H * 0.07f), "Left half: drag to move. Right half: tap to fire.", small);
 
             if (state != GameState.Playing)
             {
                 GUI.color = new Color(0, 0, 0, 0.5f); GUI.DrawTexture(new Rect(0, 0, W, H), texWhite); GUI.color = Color.white;
                 GUI.Label(new Rect(0, H * 0.3f, W, H * 0.2f), state == GameState.Won ? $"Cleared! {levelTime:0.0}s  lives {lives}" : "Out of lives", big);
-                if (GUI.Button(new Rect(W * 0.5f - H * 0.25f, H * 0.55f, H * 0.5f, H * 0.12f), "Try again", btn)) { StartLevel(); SnapCamera(); }
-            }
-        }
-
-        string SchemeHelp()
-        {
-            switch (aim)
-            {
-                case AimScheme.DragRelease: return "Right half: drag up/down = aim, release = fire. Small button = jump.";
-                case AimScheme.SliderButton: return "Right edge slider = aim (top = straight up). Big button = fire, small = jump.";
-                case AimScheme.HoldSweep: return "Hold big button: aim sweeps; release = fire. Small button = jump.";
-                default: return "Right half: slow drag = aim, release = fire. Quick flick up = jump.";
+                if (GUI.Button(new Rect(W * 0.5f - H * 0.25f, H * 0.55f, H * 0.5f, H * 0.12f), "Try again", btn)) StartLevel();
             }
         }
 
         void DrawBar()
         {
             GUI.color = new Color(0, 0, 0, 0.35f); GUI.DrawTexture(new Rect(0, 0, W, BarH), texWhite); GUI.color = Color.white;
-            float rowH = BarH / 2f - 4;
-            GUILayout.BeginArea(new Rect(4, 2, W - 8, BarH));
-            GUILayout.BeginHorizontal(GUILayout.Height(rowH));
-            if (B($"Aim: {aim}")) { aim = Next(aim); ptrs.Clear(); }
-            if (B($"Cam: {camMode}")) { camMode = Next(camMode); if (camMode == CamMode.LegacyLeash) legacyCamDir = pN; }
+            GUILayout.BeginArea(new Rect(4, 2, W - 8, BarH - 4));
+            GUILayout.BeginHorizontal(GUILayout.ExpandHeight(true));
             if (B($"Arrows: {arrows}")) arrows = Next(arrows);
-            if (B(Tog("Shadow", shadows))) shadows = !shadows;
             if (B(Tog("Tether", tethers))) tethers = !tethers;
             if (B(Tog("Glow", glow))) glow = !glow;
-            if (B(Tog("Hide hills", hideHills))) hideHills = !hideHills;
             if (B(Tog("Guide", aimGuide))) aimGuide = !aimGuide;
-            GUILayout.EndHorizontal();
-            GUILayout.BeginHorizontal(GUILayout.Height(rowH));
             if (B($"Planet R={R}")) { radiusIdx = (radiusIdx + 1) % radii.Length; BuildWorld(); }
             if (B($"Bubble speed {speeds[speedIdx]}x")) speedIdx = (speedIdx + 1) % speeds.Length;
-            if (B($"Level: {levelNames[levelIdx]}")) { levelIdx = (levelIdx + 1) % levelNames.Length; StartLevel(); SnapCamera(); }
-            if (B("Restart")) { StartLevel(); SnapCamera(); }
+            if (B($"Level: {levelNames[levelIdx]}")) { levelIdx = (levelIdx + 1) % levelNames.Length; StartLevel(); }
+            if (B("Restart")) StartLevel();
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
@@ -600,7 +481,6 @@ namespace PlanetFeelPrototype
         void DrawControls()
         {
             if (state != GameState.Playing) return;
-            // Move stick
             Ptr joyP = null; foreach (var p in ptrs.Values) if (p.role == Role.Joy) joyP = p;
             float jr = H * 0.12f;
             if (joyP != null)
@@ -609,19 +489,7 @@ namespace PlanetFeelPrototype
                 Disc(joyP.start + Vector2.ClampMagnitude(joyP.pos - joyP.start, jr), jr * 0.45f, new Color(1, 1, 1, 0.5f), texDisc);
             }
             else Disc(new Vector2(H * 0.25f, H * 0.3f), jr, new Color(1, 1, 1, 0.12f), texRing);
-
-            if (aim != AimScheme.SwipeJump) Disc(JumpCenter, JumpR, new Color(0.3f, 0.9f, 1f, 0.5f), texDisc);
-            if (aim == AimScheme.SliderButton || aim == AimScheme.HoldSweep) Disc(FireCenter, FireR, new Color(1f, 0.4f, 0.3f, 0.55f), texDisc);
-            if (aim == AimScheme.SliderButton)
-            {
-                var r = SliderRect;
-                GUI.color = new Color(1, 1, 1, 0.3f); GUI.DrawTexture(new Rect(r.x, H - r.yMax, r.width, r.height), texWhite);
-                float y = Mathf.Lerp(r.yMin, r.yMax, 1f - aimAngle / 90f);
-                Disc(new Vector2(r.center.x, y), r.width * 0.8f, new Color(1, 1, 0.6f, 0.9f), texDisc);
-            }
-            foreach (var p in ptrs.Values)
-                if (p.role == Role.Aim && !p.cancelled) Disc(p.start, H * 0.05f, new Color(1, 1, 0.6f, 0.5f), texRing);
-            GUI.color = Color.white;
+            Disc(FireCenter, FireR, new Color(1f, 0.4f, 0.3f, ropeActive ? 0.25f : 0.55f), texDisc);
         }
 
         void Disc(Vector2 screenPos, float r, Color c, Texture2D tex)
