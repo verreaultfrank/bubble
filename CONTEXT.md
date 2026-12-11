@@ -68,7 +68,13 @@ The player's equipped item in each of three Slots (Weapon, Boots, Skill), chosen
 The Level result, shown only at the end: 1 for clearing, 2 for clearing without losing a life, 3 for that within the Level's Par time. Stars never gate progress.
 
 **Par time**:
-The per-Level time target for the third Star. Never causes failure.
+The per-Level time target for the third Star. Never causes failure. Set at 1.5 times the Level's Fast-run target, rounded up to 5 s (`docs/design/grass-levels.md`).
+
+**Fast-run target**:
+The Game Designer's estimate of how long a practised player takes to clear a Level with its allowed Loadout, playing for speed. It rises from 20 s (Grass 1) toward 2 min (late game) and sets the Par time.
+
+**Bubble size**:
+A baseline Bubble's size step, 1 to 4: Small, Medium, Large, Giant. A size-n Bubble takes 2^n − 1 pops to clear (1, 3, 7, 15).
 
 **Playfield**:
 The whole Planet surface: reachable by the player and Bubbles. The HUD shows a remaining-Bubbles counter, plus an edge arrow to the nearest Bubble when none is on screen.
