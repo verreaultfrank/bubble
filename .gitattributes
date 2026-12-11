@@ -1,3 +1,50 @@
+# Bubbling Bubble: Git LFS and Unity Smart Merge.
+# Owner: the Release Engineer (docs/agents/workflow.md, "Binary assets and merging Unity files").
+# One-time setup per clone: see README.md, "One-time setup".
+
+# --- Unity YAML: merge with UnityYAMLMerge (Smart Merge) ---
+# Needs the merge.unityyamlmerge driver in your git config (README). Without it, Git falls back to its normal text merge.
+*.unity      merge=unityyamlmerge
+*.prefab     merge=unityyamlmerge
+*.asset      merge=unityyamlmerge
+
+# --- Git LFS: audio ---
+# The Assets/Art rules from #53 stay; the global rules below cover audio anywhere else.
 Assets/Art/**/*.wav filter=lfs diff=lfs merge=lfs -text
 Assets/Art/**/*.mp3 filter=lfs diff=lfs merge=lfs -text
 Assets/Art/**/*.ogg filter=lfs diff=lfs merge=lfs -text
+*.wav        filter=lfs diff=lfs merge=lfs -text
+*.mp3        filter=lfs diff=lfs merge=lfs -text
+*.ogg        filter=lfs diff=lfs merge=lfs -text
+*.aif        filter=lfs diff=lfs merge=lfs -text
+*.aiff       filter=lfs diff=lfs merge=lfs -text
+*.flac       filter=lfs diff=lfs merge=lfs -text
+
+# --- Git LFS: images and textures ---
+*.png        filter=lfs diff=lfs merge=lfs -text
+*.jpg        filter=lfs diff=lfs merge=lfs -text
+*.jpeg       filter=lfs diff=lfs merge=lfs -text
+*.psd        filter=lfs diff=lfs merge=lfs -text
+*.tga        filter=lfs diff=lfs merge=lfs -text
+*.tif        filter=lfs diff=lfs merge=lfs -text
+*.tiff       filter=lfs diff=lfs merge=lfs -text
+*.exr        filter=lfs diff=lfs merge=lfs -text
+*.hdr        filter=lfs diff=lfs merge=lfs -text
+*.gif        filter=lfs diff=lfs merge=lfs -text
+*.bmp        filter=lfs diff=lfs merge=lfs -text
+
+# --- Git LFS: 3D models and sources ---
+*.fbx        filter=lfs diff=lfs merge=lfs -text
+*.blend      filter=lfs diff=lfs merge=lfs -text
+*.obj        filter=lfs diff=lfs merge=lfs -text
+*.glb        filter=lfs diff=lfs merge=lfs -text
+*.gltf       filter=lfs diff=lfs merge=lfs -text
+
+# --- Git LFS: fonts and video ---
+*.ttf        filter=lfs diff=lfs merge=lfs -text
+*.otf        filter=lfs diff=lfs merge=lfs -text
+*.mp4        filter=lfs diff=lfs merge=lfs -text
+*.mov        filter=lfs diff=lfs merge=lfs -text
+
+# --- Git hooks: always LF, so sh can run them on every OS ---
+tools/githooks/* text eol=lf
