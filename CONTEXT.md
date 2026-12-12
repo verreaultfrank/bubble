@@ -133,6 +133,10 @@ The game's rules running as plain C# code at a fixed 60 Hz tick, separate from U
 **Tick input**:
 The player's input for one Simulation tick (`TickInput`): the move as a world-space direction whose length, 0 to 1, sets the walking speed, and whether the Fire button was pressed. The Game layer builds it from the Move stick, the Fire button and the Leash camera; the Simulation never reads devices.
 
+**Level event**:
+Something that happened during one tick of the Simulation, for VFX, audio and the HUD to react to: a Bubble popped, a Bubble split, or the Level cleared (the last Bubble popped). Views read a tick's events and never change gameplay state.
+_Avoid_: callback, message
+
 **Tangent frame**:
 An object's up, forward and right on the Planet (`TangentFrame`). Up points away from the Planet's centre; travel along the surface rotates the whole frame along a great circle, so the facing is carried with it.
 
