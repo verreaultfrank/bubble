@@ -7,8 +7,8 @@ namespace Bubbling.Simulation.Bubbles
     /// <summary>Baseline Bubble motion: spawn at apex, travel along a great circle and bounce to a fixed apex (docs/design/bubbles.md, 1.2 to 1.4).</summary>
     public static class BubbleMotion
     {
-        /// <summary>A Bubble placed by a spawn, measured from the player start: at its apex, still vertically, already travelling.</summary>
-        public static BubbleState Spawn(in BubbleSpawn spawn, in TangentFrame start, float planetRadius)
+        /// <summary>A Bubble of a kind placed by a spawn, measured from the player start: at its apex, still vertically, already travelling.</summary>
+        public static BubbleState Spawn(in BubbleSpawn spawn, BubbleKindTuning kind, in TangentFrame start, float planetRadius)
         {
             Vector3 bearing = Quaternion.AngleAxis(spawn.BearingDegrees, start.Up) * start.Forward;
             var frame = TangentFrame.Create(start.Up, bearing);
@@ -17,7 +17,7 @@ namespace Bubbling.Simulation.Bubbles
             frame = SphereMath.Travel(frame, frame.Forward * (spawn.ArcDegrees * Mathf.Deg2Rad * planetRadius), planetRadius);
             frame = frame.Facing(Quaternion.AngleAxis(spawn.HeadingDegrees, frame.Up) * frame.Forward);
 
-            return new BubbleState(spawn.Kind, spawn.Size, frame, spawn.Kind.Apex(spawn.Size), 0f, BubbleSpeeds.For(spawn.SpeedStep));
+            return new BubbleState(kind, spawn.Size, frame, kind.Apex(spawn.Size), 0f, BubbleSpeeds.For(spawn.SpeedStep));
         }
 
         /// <summary>The Bubble one tick later on flat ground.</summary>

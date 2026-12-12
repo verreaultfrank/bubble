@@ -29,6 +29,19 @@ namespace Bubbling.Tests.EditMode
             Assert.That(_baseline.BounceGravity, Is.EqualTo(14f));
         }
 
+        [Test]
+        [Category("PrePush")]
+        public void BubbleKindTuning_CopiesTheAsset_SoPlayNeverReadsIt()
+        {
+            var kind = Object.Instantiate(_baseline);
+            var tuning = new BubbleKindTuning(kind);
+            Object.DestroyImmediate(kind);
+
+            Assert.That(tuning.Apex(BubbleSize.Giant), Is.EqualTo(8f));
+            Assert.That(tuning.BounceGravity, Is.EqualTo(14f));
+            Assert.That(tuning.LaunchSpeed(BubbleSize.Small), Is.EqualTo(Mathf.Sqrt(2f * 14f * 3.5f)).Within(1e-4f));
+        }
+
         [TestCase(BubbleSize.Small, 0.45f)]
         [TestCase(BubbleSize.Medium, 0.75f)]
         [TestCase(BubbleSize.Large, 1.15f)]

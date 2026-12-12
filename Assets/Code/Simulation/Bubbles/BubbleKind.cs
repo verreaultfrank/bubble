@@ -20,11 +20,5 @@ namespace Bubbling.Simulation.Bubbles
         {
             return _apex[(int)size - 1];
         }
-
-        /// <summary>The upward speed in m/s a Bubble of a size leaves the ground with, so its bounce peaks at its apex.</summary>
-        public float LaunchSpeed(BubbleSize size)
-        {
-            return Mathf.Sqrt(2f * _bounceGravity * Apex(size));
-        }
     }
 }

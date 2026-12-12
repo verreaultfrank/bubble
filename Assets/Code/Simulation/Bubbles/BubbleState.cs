@@ -7,7 +7,7 @@ namespace Bubbling.Simulation.Bubbles
     public readonly struct BubbleState
     {
         /// <summary>Creates a Bubble state.</summary>
-        public BubbleState(BubbleKind kind, BubbleSize size, TangentFrame frame, float height, float verticalSpeed, float travelSpeed)
+        public BubbleState(BubbleKindTuning kind, BubbleSize size, TangentFrame frame, float height, float verticalSpeed, float travelSpeed)
         {
             Kind = kind;
             Size = size;
@@ -17,8 +17,8 @@ namespace Bubbling.Simulation.Bubbles
             TravelSpeed = travelSpeed;
         }
 
-        /// <summary>The Bubble kind, which sets its apex and bounce gravity.</summary>
-        public BubbleKind Kind { get; }
+        /// <summary>The Bubble kind's tuning, which sets its apex and bounce gravity.</summary>
+        public BubbleKindTuning Kind { get; }
 
         /// <summary>The Bubble size, which sets its radius.</summary>
         public BubbleSize Size { get; }

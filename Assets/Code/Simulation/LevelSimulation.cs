@@ -41,9 +41,11 @@ namespace Bubbling.Simulation
             MaxBubbles = MostBubblesAtOnce(spawns);
             _bubbles = new List<BubbleState>(MaxBubbles);
             _previousBubbles = new List<BubbleState>(MaxBubbles);
+            var kinds = new List<BubbleKind>();
+            var tunings = new List<BubbleKindTuning>();
             for (int i = 0; i < spawns.Count; i++)
             {
-                BubbleState bubble = BubbleMotion.Spawn(spawns[i], Player.Frame, PlanetRadius);
+                BubbleState bubble = BubbleMotion.Spawn(spawns[i], TuningFor(spawns[i].Kind, kinds, tunings), Player.Frame, PlanetRadius);
                 _bubbles.Add(bubble);
                 _previousBubbles.Add(bubble);
             }
@@ -123,6 +125,21 @@ namespace Bubbling.Simulation
         {
             _bubbles.RemoveAt(index);
             _previousBubbles.RemoveAt(index);
+        }
+
+        // The asset is read only here; Bubbles of one kind share one copy of its tuning.
+        private static BubbleKindTuning TuningFor(BubbleKind kind, List<BubbleKind> kinds, List<BubbleKindTuning> tunings)
+        {
+            int index = kinds.IndexOf(kind);
+            if (index >= 0)
+            {
+                return tunings[index];
+            }
+
+            var tuning = new BubbleKindTuning(kind);
+            kinds.Add(kind);
+            tunings.Add(tuning);
+            return tuning;
         }
 
         // A size-n Bubble that splits in two puts at most 2^(n-1) Bubbles on the Planet at once (docs/design/bubbles.md, 1.5).
