@@ -12,6 +12,8 @@ using Bubbling.Simulation.Planets;
 using Bubbling.Simulation.Players;
 using UnityEngine;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+using Bubbling.Game.Dev;
+using Bubbling.Simulation.Dev;
 using UnityEngine.InputSystem;
 #endif
 
@@ -60,7 +62,32 @@ namespace Bubbling.Game.Levels
             _levelCleared.Prepare();
             _tryAgain.Prepare();
             ShowNewAttempt();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            DevOverlay.Attach(this, services.SceneLoader);
+#endif
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>The dev overlay's view of the attempt: it reads the tick counter here.</summary>
+        internal LevelSimulation DevSimulation => _simulation;
+
+        /// <summary>The dev overlay's slow motion; it scales the frame time this Level feeds its TickAccumulator.</summary>
+        internal DevSlowMotion DevSlowMotion { get; } = new DevSlowMotion();
+
+        /// <summary>The dev overlay's pop all: clears the Level as if the Rope had popped every Bubble, and shows the Level cleared screen.</summary>
+        internal void DevPopAll()
+        {
+            if (DevCommands.PopAll(_simulation) > 0)
+            {
+                React(_simulation.Events);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            DevOverlay.Detach(this);
+        }
+#endif
 
         // Try again: a fresh attempt from the same LevelDefinition, with 3 Lives and every Bubble back at its spawn. No penalty.
         private void TryAgain()
@@ -116,7 +143,11 @@ namespace Bubbling.Game.Levels
             }
 
             // Once the Level is cleared or failed the attempt is over: nothing steps, and the views hold their last state.
-            int steps = _simulation.IsCleared || _simulation.IsFailed ? 0 : _accumulator.Advance(Time.deltaTime);
+            float frameSeconds = Time.deltaTime;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            frameSeconds = DevSlowMotion.FrameSeconds(frameSeconds);
+#endif
+            int steps = _simulation.IsCleared || _simulation.IsFailed ? 0 : _accumulator.Advance(frameSeconds);
             for (int i = 0; i < steps; i++)
             {
                 _simulation.Step(new TickInput(move, _firePending));

@@ -115,6 +115,9 @@ An Environment obstacle or zone (gust, water zone, heat vent, lava crack). It on
 **Grip Boots**:
 The Earth item (Boots slot): no slowdown on steep Relief, and the player runs faster. The only earned item in the Free levels.
 
+**Dev overlay**:
+A debug panel in Editor and Development builds only: FPS, tick counter, pop all, slow motion and level select. Toggle it with its Dev button or the backquote key. Never in a store build and never player-facing.
+
 **Ticket**:
 A ready GitHub issue: one `role:<name>` label and the sections Outcome, Context, Acceptance criteria, Out of scope and Blocked by. Any role may file an issue; only the Producer makes it a ready Ticket. One Ticket is one role, one session, one PR.
 
