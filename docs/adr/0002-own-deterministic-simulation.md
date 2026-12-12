@@ -1,6 +1,6 @@
 # 0002: Our own fixed-tick simulation in pure C#, not PhysX
 
-**Status:** Accepted (grilling #14, 2026-12-10)
+**Status:** Accepted (grilling #14, 2026-12-10). Amended by ADR 0007: gameplay data asset types (`ScriptableObject`) may also live in Simulation.
 
 ## Context
 
