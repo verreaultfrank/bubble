@@ -32,7 +32,8 @@ namespace Bubbling.Game.Bubbles
                 BubbleState previous = simulation.PreviousBubbles[i];
                 BubbleState current = simulation.Bubbles[i];
                 TangentFrame frame = SphereMath.Interpolate(previous.Frame, current.Frame, alpha);
-                _pool[i].Show(frame, Mathf.Lerp(previous.Height, current.Height, alpha), current.Radius, simulation.PlanetRadius);
+                float ground = simulation.Relief.HeightAt(frame.Up);
+                _pool[i].Show(frame, Mathf.Lerp(previous.Height, current.Height, alpha), ground, current.Radius, simulation.PlanetRadius);
             }
 
             for (int i = count; i < _pool.Length; i++)

@@ -26,7 +26,7 @@ namespace Bubbling.Simulation.Bubbles
         /// <summary>The spot under the Bubble (Up) and its travel direction (Forward).</summary>
         public TangentFrame Frame { get; }
 
-        /// <summary>Height of the Bubble's lowest point above the surface, in metres.</summary>
+        /// <summary>Height of the Bubble's lowest point above the Planet radius, in metres; the Relief under it is at Relief.HeightAt(Frame.Up).</summary>
         public float Height { get; }
 
         /// <summary>Upward speed of the bounce, in m/s; negative while falling.</summary>
