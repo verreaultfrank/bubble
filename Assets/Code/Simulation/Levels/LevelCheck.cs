@@ -1,0 +1,18 @@
+namespace Bubbling.Simulation.Levels
+{
+    /// <summary>The Level validator's checks (docs/architecture.md, Levels).</summary>
+    public enum LevelCheck
+    {
+        /// <summary>The Level has Bubbles, and each can be cleared with a finite number of pops, counting splits.</summary>
+        FiniteBubbles,
+
+        /// <summary>Every Bubble spawn is far enough from the player start.</summary>
+        SpawnsClearOfPlayer,
+
+        /// <summary>The Loadout the Level allows can pop every Bubble and outrun it.</summary>
+        WinnableLoadout,
+
+        /// <summary>Each LevelDefinition and its Level scene are paired, in the same folder.</summary>
+        SceneAssetPairing,
+    }
+}
