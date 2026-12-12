@@ -69,6 +69,10 @@ Namespaces match folders under `Bubbling.*` (e.g. `Bubbling.Simulation.Bubbles`)
 
 Simple shape tests inside the Simulation: Rope (a segment along the Aim angle) against Bubble spheres, Bubble against the player's capsule, objects against blocking Relief via the height function. The Rope pops the first Bubble hit along its length.
 
+- **Relief** (`Bubbling.Simulation.Planets.Relief`) is built once from the `LevelDefinition`'s features, placed from `PlayerStart` like Bubble spawns. `HeightAt(direction)` is the sum of the features; heights of the player's feet and of a Bubble's lowest point are measured from the Planet radius, so they include the Relief under them.
+- A Bubble lands on the surface under its centre and bounces to its apex above that spot. Before it moves, its underside is tested against blocking Relief under its centre and at 0.5 and 0.87 of its radius ahead; if any point is inside, it turns back along its great circle instead of moving.
+- The Rope is tested every 0.2 m along its length: the first point inside blocking Relief (on a blocking feature and below the surface) retracts it, unless a Bubble is touched nearer the origin. Non-blocking Relief never stops the Rope.
+
 ## Extension hooks: Bubbles, Hazards, items
 
 New Environments add data plus small classes, never a central switch.
@@ -83,6 +87,7 @@ New Environments add data plus small classes, never a central switch.
 - Dev test Levels (walk tests, feature sandboxes) go in `Assets/Levels/Test/`, paired the same way. They are never in the build list, and the Level validator skips them for content rules (Bubbles, winnable Loadout) but still checks the scene and asset are paired.
 - The scene holds art only, plus one `LevelEntry` component referencing its `LevelDefinition`.
 - Relief: a list of features in the `LevelDefinition` (hill, ridge along an arc, valley, crater), each with position, size, height and a `blocking` flag. An Editor tool bakes the Planet mesh from them; the Environment kit gives blocking features a distinct look.
+- **Planet mesh bake** (`Bubbling.Editor.Levels.PlanetMeshBaker`): **Bubbling > Bake Planet Mesh** bakes the open Level scene, **Bubbling > Bake Planet Meshes of All Levels With Relief** every Level scene whose definition has features (also `-executeMethod` in batchmode). It writes `<Level>_Planet.asset` next to the `LevelDefinition` and puts it on the scene's Planet. The mesh is in the unit-diameter space of Unity's sphere, so `PlanetView` still scales it by twice the Planet radius. Submesh 0 is ground, submesh 1 is blocking Relief: material slot 1 takes the blocking look. Re-bake after changing features; the Simulation never reads the mesh.
 - **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, a Loadout that allows a win, and that each scene and asset are paired.
 
 ## Scene flow and services

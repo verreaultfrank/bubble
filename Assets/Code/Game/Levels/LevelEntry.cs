@@ -128,7 +128,7 @@ namespace Bubbling.Game.Levels
             }
 
             TangentFrame frame = SphereMath.Interpolate(_simulation.PreviousPlayer.Frame, _simulation.Player.Frame, _accumulator.Alpha);
-            _player.Show(frame, _simulation.Player.Height, _simulation.PlanetRadius);
+            _player.Show(frame, Mathf.Lerp(_simulation.PreviousPlayer.Height, _simulation.Player.Height, _accumulator.Alpha), _simulation.PlanetRadius);
             _player.ShowInvulnerable(_simulation.InvulnerableTicksLeft);
             _camera.Follow(frame.Up, _simulation.PlanetRadius);
             _bubbles.Show(_simulation, _accumulator.Alpha);

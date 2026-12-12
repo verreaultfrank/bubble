@@ -12,6 +12,9 @@ namespace Bubbling.Simulation.Weapons
         // Growth that ends within this of the maximum length counts as reaching it, despite float error.
         private const float LengthTolerance = 1e-4f;
 
+        // The Rope is tested against blocking Relief at points this far apart along its length, in metres.
+        private const float ReliefProbeSpacing = 0.2f;
+
         /// <summary>A new Rope fired by the player: from above their feet along the Aim angle, toward their facing.</summary>
         public static RopeState Fire(in PlayerState player, in RopeTuning tuning, float planetRadius)
         {
@@ -37,8 +40,14 @@ namespace Bubbling.Simulation.Weapons
         /// <summary>The index of the first Bubble the Rope touches, counted from its origin, or -1 if it touches none.</summary>
         public static int FirstTouched(in RopeState rope, IReadOnlyList<BubbleState> bubbles, float planetRadius)
         {
+            return FirstTouched(rope, bubbles, planetRadius, out _);
+        }
+
+        /// <summary>The index of the first Bubble the Rope touches and how far along the Rope it touches it, or -1 if it touches none.</summary>
+        public static int FirstTouched(in RopeState rope, IReadOnlyList<BubbleState> bubbles, float planetRadius, out float firstDistance)
+        {
             int first = -1;
-            float firstDistance = float.MaxValue;
+            firstDistance = float.MaxValue;
             for (int i = 0; i < bubbles.Count; i++)
             {
                 BubbleState bubble = bubbles[i];
@@ -50,6 +59,26 @@ namespace Bubbling.Simulation.Weapons
             }
 
             return first;
+        }
+
+        /// <summary>
+        /// How far along the Rope, from its origin, it first goes into blocking Relief (on a blocking feature, below the surface), or -1 if it
+        /// does not. Non-blocking Relief never stops the Rope.
+        /// </summary>
+        public static float FirstBlockedDistance(in RopeState rope, Relief relief, float planetRadius)
+        {
+            int probes = Mathf.CeilToInt(rope.Length / ReliefProbeSpacing);
+            for (int i = 1; i <= probes; i++)
+            {
+                float distance = Mathf.Min(i * ReliefProbeSpacing, rope.Length);
+                Vector3 point = rope.Origin + (rope.Direction * distance);
+                if (relief.IsInsideBlocking(point, point.magnitude - planetRadius))
+                {
+                    return distance;
+                }
+            }
+
+            return -1f;
         }
 
         // Where along the Rope, from its origin, the segment first enters a sphere.

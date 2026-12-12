@@ -155,6 +155,9 @@ The data asset holding one Level's gameplay: Planet radius step, Relief features
 **Relief feature**:
 One authored piece of Relief in a LevelDefinition: hill, ridge, valley or crater, with a blocking flag. The Planet's height is the sum of its features.
 
+**Blocking Relief**:
+Relief features with the blocking flag on. A wall to Bubbles (they turn back) and to the Rope (it retracts); the player still walks over it. Baked into its own material slot of the Planet mesh so it gets the blocking look. Non-blocking Relief only shapes the ground.
+
 **Bubble kind**:
 A family of Bubble behavior (baseline, Clay, Soap, Droplet, Ice Droplet, Ember, Cooled Ember...): a tuning asset plus optional behavior code in the Simulation. Each kind's rules are in the Bubble behavior catalog, `docs/design/bubbles.md`.
 

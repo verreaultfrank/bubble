@@ -3,11 +3,12 @@ using UnityEngine;
 
 namespace Bubbling.Simulation.Levels
 {
-    /// <summary>One Level's gameplay data (ADR 0005); a LevelSimulation is built from it. Holds the Planet radius step, the Bubble spawns and the Fast-run target so far.</summary>
+    /// <summary>One Level's gameplay data (ADR 0005); a LevelSimulation is built from it. Holds the Planet radius step, the Relief features, the Bubble spawns and the Fast-run target so far.</summary>
     [CreateAssetMenu(fileName = "LevelDefinition", menuName = "Bubbling/Level Definition")]
     public sealed class LevelDefinition : ScriptableObject
     {
         [SerializeField] private PlanetRadiusStep _planetRadiusStep = PlanetRadiusStep.Large;
+        [SerializeField] private ReliefFeature[] _reliefFeatures = new ReliefFeature[0];
         [SerializeField] private BubbleSpawn[] _bubbleSpawns = new BubbleSpawn[0];
 
         [Tooltip("Fast-run target in whole seconds: how long a practised player takes to clear this Level with its allowed Loadout, playing for speed. "
@@ -17,6 +18,9 @@ namespace Bubbling.Simulation.Levels
 
         /// <summary>The size of this Level's Planet.</summary>
         public PlanetRadiusStep PlanetRadiusStep => _planetRadiusStep;
+
+        /// <summary>The Planet's Relief: hills, ridges, valleys and craters, summed into its height function.</summary>
+        public IReadOnlyList<ReliefFeature> ReliefFeatures => _reliefFeatures ?? System.Array.Empty<ReliefFeature>();
 
         /// <summary>The Bubbles placed at the Level's start.</summary>
         public IReadOnlyList<BubbleSpawn> BubbleSpawns => _bubbleSpawns ?? System.Array.Empty<BubbleSpawn>();
