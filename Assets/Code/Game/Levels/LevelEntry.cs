@@ -5,23 +5,25 @@ using Bubbling.Game.Cameras;
 using Bubbling.Game.Hud;
 using Bubbling.Game.Input;
 using Bubbling.Game.Players;
+using Bubbling.Game.Text;
 using Bubbling.Game.Weapons;
+using Bubbling.Platform.Saves;
 using Bubbling.Simulation;
 using Bubbling.Simulation.Levels;
 using Bubbling.Simulation.Planets;
 using Bubbling.Simulation.Players;
 using UnityEngine;
+using UnityEngine.InputSystem;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using Bubbling.Game.Dev;
 using Bubbling.Simulation.Dev;
-using UnityEngine.InputSystem;
 #endif
 
 namespace Bubbling.Game.Levels
 {
     /// <summary>
     /// A Level scene's entry component: builds the LevelSimulation from the scene's LevelDefinition, steps it at 60 Hz from the Move stick
-    /// and the fire button, and shows it through the views. Try again starts a new attempt in place.
+    /// and the fire button, and shows it through the views. Try again starts a new attempt in place. The pause button and Escape pause it.
     /// </summary>
     public sealed class LevelEntry : MonoBehaviour, ISceneEntry
     {
@@ -37,23 +39,36 @@ namespace Bubbling.Game.Levels
         [SerializeField] private LevelClearedScreen _levelCleared;
         [SerializeField] private LivesCounter _livesCounter;
         [SerializeField] private TryAgainScreen _tryAgain;
+        [SerializeField] private HudButton _pauseButton;
+        [SerializeField] private PauseMenu _pauseMenu;
+        [SerializeField] private EdgeArrow _edgeArrow;
 
         private readonly TickAccumulator _accumulator = new TickAccumulator();
         private LevelSimulation _simulation;
+        private ProgressService _progress;
 
         // A press waits here until a tick takes it, so frames that step no tick never drop it.
         private bool _firePending;
 
-        /// <summary>While true the Simulation does not step; views hold still.</summary>
+        /// <summary>While true the Simulation does not step, views hold still and the pause menu shows.</summary>
         public bool Paused
         {
             get => _accumulator.Paused;
-            set => _accumulator.Paused = value;
+            set
+            {
+                _accumulator.Paused = value;
+                _firePending = false;
+                _pauseMenu.SetVisible(value);
+                _pauseButton.SetVisible(!value && !IsAttemptOver);
+            }
         }
+
+        private bool IsAttemptOver => _simulation.IsCleared || _simulation.IsFailed;
 
         /// <inheritdoc />
         public void Init(BootServices services)
         {
+            _progress = services.Progress;
             _simulation = new LevelSimulation(_definition);
             _planet.Show(_simulation.PlanetRadius);
             _bubbles.Prepare(_simulation.MaxBubbles);
@@ -61,6 +76,8 @@ namespace Bubbling.Game.Levels
             _livesCounter.Prepare(LifeRules.StartingLives);
             _levelCleared.Prepare();
             _tryAgain.Prepare();
+            _pauseButton.Prepare(Strings.PauseButton);
+            _pauseMenu.Prepare();
             ShowNewAttempt();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             DevOverlay.Attach(this, services.SceneLoader);
@@ -74,13 +91,24 @@ namespace Bubbling.Game.Levels
         /// <summary>The dev overlay's slow motion; it scales the frame time this Level feeds its TickAccumulator.</summary>
         internal DevSlowMotion DevSlowMotion { get; } = new DevSlowMotion();
 
-        /// <summary>The dev overlay's pop all: clears the Level as if the Rope had popped every Bubble, and shows the Level cleared screen.</summary>
+        /// <summary>
+        /// The dev overlay's pop all: clears the Level as if the Rope had popped every Bubble, closes the pause menu, and shows the Level
+        /// cleared screen. The clear is saved like any other, which helps when testing unlocks.
+        /// </summary>
         internal void DevPopAll()
         {
-            if (DevCommands.PopAll(_simulation) > 0)
+            if (IsAttemptOver)
             {
-                React(_simulation.Events);
+                return;
             }
+
+            if (Paused)
+            {
+                Paused = false;
+            }
+
+            DevCommands.PopAll(_simulation);
+            React(_simulation.Events);
         }
 
         private void OnDestroy()
@@ -94,7 +122,7 @@ namespace Bubbling.Game.Levels
         {
             _simulation = new LevelSimulation(_definition);
             _tryAgain.Hide();
-            _firePending = false;
+            Paused = false;
             ShowNewAttempt();
         }
 
@@ -107,6 +135,7 @@ namespace Bubbling.Game.Levels
             _rope.Show(_simulation.PreviousRope, _simulation.Rope, 1f);
             _bubbleCounter.Show(_simulation.BubblesRemaining);
             _livesCounter.Show(_simulation.Lives);
+            _edgeArrow.Show(_simulation);
         }
 
         private void Update()
@@ -123,9 +152,32 @@ namespace Bubbling.Game.Levels
                 return;
             }
 
+            // A press on the pause button or the pause menu never also fires the Rope.
+            bool hudPressed = false;
+            if (Paused)
+            {
+                PauseChoice choice = _pauseMenu.Read();
+                if (choice == PauseChoice.TryAgain)
+                {
+                    TryAgain();
+                    return;
+                }
+
+                if (choice == PauseChoice.Resume)
+                {
+                    Paused = false;
+                    hudPressed = true;
+                }
+            }
+            else if (!IsAttemptOver && (_pauseButton.ReadPressed() || EscapePressed()))
+            {
+                Paused = true;
+                hudPressed = true;
+            }
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.pKey.wasPressedThisFrame)
+            if (!hudPressed && !IsAttemptOver && keyboard != null && keyboard.pKey.wasPressedThisFrame)
             {
                 Paused = !Paused;
             }
@@ -133,11 +185,7 @@ namespace Bubbling.Game.Levels
 
             Vector3 move = WorldMove(_moveStick.Read());
             bool firePressed = _fireButton.ReadPressed();
-            if (Paused)
-            {
-                _firePending = false;
-            }
-            else if (firePressed)
+            if (!Paused && !hudPressed && firePressed)
             {
                 _firePending = true;
             }
@@ -147,7 +195,7 @@ namespace Bubbling.Game.Levels
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             frameSeconds = DevSlowMotion.FrameSeconds(frameSeconds);
 #endif
-            int steps = _simulation.IsCleared || _simulation.IsFailed ? 0 : _accumulator.Advance(frameSeconds);
+            int steps = IsAttemptOver ? 0 : _accumulator.Advance(frameSeconds);
             for (int i = 0; i < steps; i++)
             {
                 _simulation.Step(new TickInput(move, _firePending));
@@ -166,6 +214,14 @@ namespace Bubbling.Game.Levels
             _rope.Show(_simulation.PreviousRope, _simulation.Rope, _accumulator.Alpha);
             _bubbleCounter.Show(_simulation.BubblesRemaining);
             _livesCounter.Show(_simulation.Lives);
+            if (IsAttemptOver)
+            {
+                _edgeArrow.Hide();
+            }
+            else
+            {
+                _edgeArrow.Show(_simulation);
+            }
         }
 
         // Reacts to a tick's events; true when the Level was cleared or failed and stepping should stop.
@@ -175,13 +231,16 @@ namespace Bubbling.Game.Levels
             {
                 if (events[i].Type == LevelEventType.LevelCleared)
                 {
+                    _progress.RecordClear(_definition.Id, _simulation.Stars);
                     _levelCleared.Show(_simulation.Stars);
+                    _pauseButton.SetVisible(false);
                     return true;
                 }
 
                 if (events[i].Type == LevelEventType.LevelFailed)
                 {
                     _tryAgain.Show();
+                    _pauseButton.SetVisible(false);
                     return true;
                 }
             }
@@ -191,10 +250,17 @@ namespace Bubbling.Game.Levels
 
         private void OnApplicationPause(bool pauseStatus)
         {
-            if (pauseStatus)
+            if (pauseStatus && _simulation != null && !IsAttemptOver)
             {
                 Paused = true;
             }
+        }
+
+        private static bool EscapePressed()
+        {
+            // Escape is also the Android back button.
+            Keyboard keyboard = Keyboard.current;
+            return keyboard != null && keyboard.escapeKey.wasPressedThisFrame;
         }
 
         // The stick is screen-relative: up on the stick walks toward the top of the screen.

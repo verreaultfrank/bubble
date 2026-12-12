@@ -20,7 +20,7 @@ The spherical world a level is played on. The player walks on its surface; gravi
 A themed set of levels with its own Planet look and rules: Grass, Earth, Wind, Water, Fire, then a final Environment mixing them all.
 
 **Level**:
-One handcrafted bubble-clearing challenge on a Planet, belonging to one Environment.
+One handcrafted bubble-clearing challenge on a Planet, belonging to one Environment. Numbered 1 to 6 within its Environment; its Environment and number are its `LevelId`, which sets the linear unlock order and keys its saved progress.
 
 **Aim angle**:
 The fixed direction the Rope fires in: almost straight up, about 80° above the horizon, leaning toward the player's facing. The player cannot adjust it; the right thumb only fires (decided in prototype #9, replacing the continuous aim from #10).
@@ -94,6 +94,12 @@ How strongly a Bubble kind is moved by Hazards that push Bubbles, as a multiple 
 **Playfield**:
 The whole Planet surface: reachable by the player and Bubbles. The HUD shows a remaining-Bubbles counter, plus an edge arrow to the nearest Bubble when none is on screen.
 
+**Edge arrow**:
+The HUD arrow at the screen's edge shown when no Bubble is on screen. It points along the Planet's surface toward the Bubble nearest the player, measured as the arc between them. A Bubble is on screen when its centre is inside the camera's view and not hidden behind the Planet.
+
+**Pause**:
+Stops the Simulation stepping, with no catch-up on resume, so the attempt continues exactly where it stopped. The HUD's pause button (or Escape, the Android back button) opens the pause menu: Resume, Try again and Back to map. The game also pauses when the app goes to the background.
+
 **Leash camera**:
 The gameplay camera. It sits on a high sphere around the Planet, looks at the Planet's centre, and follows the player only once they move past a leash angle. Inherited from the Legacy prototype and chosen in prototype #9.
 
@@ -164,11 +170,14 @@ A family of Bubble behavior (baseline, Clay, Soap, Droplet, Ice Droplet, Ember, 
 **Cooled Ember**:
 The Bubble kind an Ember splits into: it looks dark and unlit and behaves like a baseline Bubble, never growing, so an Ember's split chain stays finite.
 
+**Progress**:
+What the save file keeps of the campaign: each cleared Level's best Stars. A Level is unlocked once the Level before it is cleared (Grass 1 always is), a worse replay never lowers its Stars, and the Star total is the sum of the best Stars (`ProgressService`).
+
 **Boot scene**:
 The first scene loaded, which stays loaded and holds the shared services (save, progress, purchases, audio, scene loading). The Planet map and Level scenes load on top of it.
 
 **Level validator**:
-An automated check run on every LevelDefinition before push: finite Bubbles, spawns clear of the player, a winnable Loadout, scene and asset paired.
+An automated check run on every LevelDefinition before push: finite Bubbles, spawns clear of the player, a still player untouched for 8 s, a winnable Loadout, a Par time, scene and asset paired.
 
 **ADR**:
 An architecture decision record in `docs/adr/`: one page for one hard-to-reverse technical choice. Written by the Technical Director.

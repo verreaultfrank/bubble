@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Bubbling.Platform.Saves;
 using Bubbling.Platform.Scenes;
 using UnityEngine;
 using UnityEngine.InputSystem.EnhancedTouch;
@@ -21,7 +22,8 @@ namespace Bubbling.Game.Boot
 
             var sceneLoader = new SceneLoader(new UnitySceneOperations());
             sceneLoader.SceneLoaded += OnSceneLoaded;
-            _services = new BootServices(sceneLoader);
+            var progress = new ProgressService(new SaveService(Application.persistentDataPath));
+            _services = new BootServices(sceneLoader, progress);
 
             string firstScenePath = FirstScenePath();
             if (!string.IsNullOrEmpty(firstScenePath))

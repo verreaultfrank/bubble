@@ -81,5 +81,27 @@ namespace Bubbling.Simulation.Planets
 
             return Vector3.RotateTowards(anchor.normalized, target.normalized, (arc - leashDegrees) * Mathf.Deg2Rad, 0f).normalized;
         }
+
+        /// <summary>The unit direction along the surface at <paramref name="from"/> that starts the shortest great circle to <paramref name="to"/>; zero when they are the same or opposite points.</summary>
+        public static Vector3 HeadingToward(Vector3 from, Vector3 to)
+        {
+            Vector3 up = from.normalized;
+            Vector3 tangent = ProjectOnTangent(to.normalized, up);
+            if (tangent.sqrMagnitude < Epsilon)
+            {
+                return Vector3.zero;
+            }
+
+            return tangent.normalized;
+        }
+
+        /// <summary>Whether the straight line from <paramref name="eye"/> to <paramref name="point"/> clears a Planet of the given radius, so the point is not hidden behind it.</summary>
+        public static bool IsAboveHorizon(Vector3 point, Vector3 eye, float planetRadius)
+        {
+            Vector3 line = point - eye;
+            float lengthSquared = line.sqrMagnitude;
+            float t = lengthSquared < Epsilon ? 0f : Mathf.Clamp01(-Vector3.Dot(eye, line) / lengthSquared);
+            return (eye + line * t).sqrMagnitude >= planetRadius * planetRadius;
+        }
     }
 }
