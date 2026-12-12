@@ -1,0 +1,16 @@
+{
+    "name": "Bubbling.Platform",
+    "rootNamespace": "Bubbling.Platform",
+    "references": [
+        "Bubbling.Simulation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

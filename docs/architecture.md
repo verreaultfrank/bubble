@@ -28,6 +28,8 @@ Assets/
     Grass/          Grass1.unity + Grass1.asset (LevelDefinition), ...
     ...
   Scenes/           Boot.unity, PlanetMap.unity
+  Settings/
+    Rendering/      MobileForward.asset (URP asset) + MobileForward_Renderer.asset
   Tests/
     EditMode/       Bubbling.Tests.EditMode
 ```
@@ -35,12 +37,12 @@ Assets/
 | Assembly | Holds | May reference |
 |---|---|---|
 | `Bubbling.Simulation` | Rules, `SphereMath`, Bubble/Rope/player/Hazard state, the tick, Bubble kinds' behavior hooks, Level validator logic | `UnityEngine` math types only (no `MonoBehaviour`, `GameObject`, `Time`, PhysX) |
-| `Bubbling.Platform` | Save, IAP, parental gate logic, platform queries | Simulation (for data types) |
-| `Bubbling.Game` | Scene entry components, views, input, camera, HUD, Planet map, audio playback, dev overlay | Simulation, Platform |
+| `Bubbling.Platform` | `SceneLoader`, save, IAP, parental gate logic, platform queries | Simulation (for data types) |
+| `Bubbling.Game` | Boot and scene entry components, views, input, camera, HUD, Planet map, audio playback, the `Strings` table, dev overlay | Simulation, Platform |
 | `Bubbling.Editor` | Relief mesh baking, Level tools, validator menu | All of the above |
-| `Bubbling.Tests.EditMode` | The `PrePush` suite | Simulation, Platform, Editor |
+| `Bubbling.Tests.EditMode` | The `PrePush` suite | Simulation, Platform, Editor (and URP's runtime assembly, for the settings tests) |
 
-References point one way only: Game → Platform → Simulation. Simulation references nothing of ours.
+References point one way only: Game → Platform → Simulation. Simulation references nothing of ours. Our assemblies are not auto-referenced; a PrePush test (`AssemblyLayoutTests`) fails if a reference points the wrong way.
 
 Namespaces match folders under `Bubbling.*` (e.g. `Bubbling.Simulation.Bubbles`).
 
@@ -82,11 +84,12 @@ New Environments add data plus small classes, never a central switch.
 
 ## Scene flow and services
 
-- **Boot** loads first and stays loaded. It creates the plain C# services: `SaveService`, `ProgressService`, `PurchaseService` (Unity IAP, behind the parental gate), `AudioService`, `SceneLoader`.
-- The **Planet map** scene and each **Level** scene are loaded additively on top and swapped by `SceneLoader`.
-- Each scene has one entry component (`PlanetMapEntry`, `LevelEntry`) that takes the services it needs from Boot and passes them down explicitly (constructor or `Init` method).
+- **Boot** (`Assets/Scenes/Boot.unity`, first in the build list) loads first and stays loaded. Its one component, `BootEntry`, turns on EnhancedTouch and creates the plain C# services into one `BootServices` object: `SceneLoader` now; `SaveService`, `ProgressService`, `PurchaseService` (Unity IAP, behind the parental gate) and `AudioService` as their Tickets land.
+- The **Planet map** scene and each **Level** scene are loaded additively on top and swapped by `SceneLoader` (Platform). It unloads only the scene it loaded, never Boot, and keeps only the latest request made while loading. The loaded scene becomes the active scene.
+- Each scene has one entry component (`PlanetMapEntry`, `LevelEntry`) on a root object that implements `ISceneEntry`. Once the scene is loaded, `BootEntry` calls its `Init(BootServices)`, and the entry passes the services it needs down explicitly (constructor or `Init` method).
+- In a build, Boot loads the scene at build index 1 (the Planet map, once it exists).
 - No other singletons, no `DontDestroyOnLoad` objects besides Boot, no `FindObjectOfType` or `Find`.
-- In the Editor, pressing Play in any Level scene loads Boot automatically first.
+- In the Editor, pressing Play in any scene other than Boot starts from Boot, which then loads that scene on top (`PlayModeStartScene` in `Bubbling.Editor` sets `EditorSceneManager.playModeStartScene`). The open scene is loaded from disk, so unsaved changes are not in Play.
 
 ## Save data
 
@@ -98,7 +101,7 @@ New Environments add data plus small classes, never a central switch.
 
 ## Text
 
-- English only at launch. Every player-facing string lives in one `Strings` table; nothing hard-coded in scenes or prefabs.
+- English only at launch. Every player-facing string lives in one `Strings` table (`Bubbling.Game.Text.Strings`, a static class of constants); nothing hard-coded in scenes or prefabs. If a second language is decided (ADR 0006), the table's constants become keys into the Localization package.
 - Icons first, text only when truly needed (#12).
 
 ## Testing

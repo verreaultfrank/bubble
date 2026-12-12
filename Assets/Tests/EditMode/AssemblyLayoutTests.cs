@@ -1,0 +1,45 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor.Compilation;
+
+namespace Bubbling.Tests.EditMode
+{
+    public class AssemblyLayoutTests
+    {
+        [TestCase("Bubbling.Simulation")]
+        [TestCase("Bubbling.Platform", "Bubbling.Simulation")]
+        [TestCase("Bubbling.Game", "Bubbling.Simulation", "Bubbling.Platform")]
+        [TestCase("Bubbling.Editor", "Bubbling.Simulation", "Bubbling.Platform", "Bubbling.Game")]
+        [Category("PrePush")]
+        public void Assembly_ReferencesOnlyTheAssembliesBelowIt(string assemblyName, params string[] allowed)
+        {
+            Assembly assembly = Find(assemblyName);
+            string[] ours = assembly.assemblyReferences
+                .Select(reference => reference.name)
+                .Where(name => name.StartsWith("Bubbling."))
+                .ToArray();
+
+            Assert.That(ours, Is.SubsetOf(allowed), $"{assemblyName} references point the wrong way (Game -> Platform -> Simulation).");
+        }
+
+        [TestCase("Bubbling.Simulation", false)]
+        [TestCase("Bubbling.Platform", false)]
+        [TestCase("Bubbling.Game", false)]
+        [TestCase("Bubbling.Editor", true)]
+        [TestCase("Bubbling.Tests.EditMode", true)]
+        [Category("PrePush")]
+        public void Assembly_IsEditorOnly_OnlyForEditorAndTests(string assemblyName, bool editorOnly)
+        {
+            Assembly assembly = Find(assemblyName);
+            bool isEditorOnly = (assembly.flags & AssemblyFlags.EditorAssembly) != 0;
+            Assert.That(isEditorOnly, Is.EqualTo(editorOnly));
+        }
+
+        private static Assembly Find(string assemblyName)
+        {
+            Assembly assembly = CompilationPipeline.GetAssemblies().FirstOrDefault(a => a.name == assemblyName);
+            Assert.That(assembly, Is.Not.Null, $"Assembly {assemblyName} is missing.");
+            return assembly;
+        }
+    }
+}

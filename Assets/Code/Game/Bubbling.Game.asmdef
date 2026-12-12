@@ -1,0 +1,18 @@
+{
+    "name": "Bubbling.Game",
+    "rootNamespace": "Bubbling.Game",
+    "references": [
+        "Bubbling.Simulation",
+        "Bubbling.Platform",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

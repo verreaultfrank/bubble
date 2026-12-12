@@ -3,7 +3,11 @@
     "rootNamespace": "Bubbling.Tests.EditMode",
     "references": [
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Bubbling.Simulation",
+        "Bubbling.Platform",
+        "Bubbling.Editor",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"
