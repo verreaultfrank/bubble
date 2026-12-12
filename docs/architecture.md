@@ -89,7 +89,7 @@ New Environments add data plus small classes, never a central switch.
 - Each scene has one entry component (`PlanetMapEntry`, `LevelEntry`) on a root object that implements `ISceneEntry`. Once the scene is loaded, `BootEntry` calls its `Init(BootServices)`, and the entry passes the services it needs down explicitly (constructor or `Init` method).
 - In a build, Boot loads the scene at build index 1 (the Planet map, once it exists).
 - No other singletons, no `DontDestroyOnLoad` objects besides Boot, no `FindObjectOfType` or `Find`.
-- In the Editor, pressing Play in any scene other than Boot starts from Boot, which then loads that scene on top (`PlayModeStartScene` in `Bubbling.Editor` sets `EditorSceneManager.playModeStartScene`). The open scene is loaded from disk, so unsaved changes are not in Play.
+- In the Editor, pressing Play in any scene other than Boot starts from Boot, which then loads that scene on top (`PlayModeStartScene` in `Bubbling.Editor` sets `EditorSceneManager.playModeStartScene`). A Test Runner PlayMode run is the exception: the hook clears the start scene, so tests start from their own scene (#96). The open scene is loaded from disk, so unsaved changes are not in Play.
 
 ## Save data
 

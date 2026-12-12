@@ -4,7 +4,9 @@
     "references": [
         "Bubbling.Simulation",
         "Bubbling.Platform",
-        "Bubbling.Game"
+        "Bubbling.Game",
+        "UnityEditor.TestRunner",
+        "UnityEngine.TestRunner"
     ],
     "includePlatforms": [
         "Editor"
