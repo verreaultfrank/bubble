@@ -5,7 +5,8 @@ namespace Bubbling.Platform.Saves
 {
     /// <summary>
     /// The player's progress through the campaign (docs/level-framework.md, Structure): linear unlocks, each Level's best Stars and the
-    /// Star total. Loads from the SaveService once and saves after every clear that changes something. Purchases are not checked here (T43).
+    /// Star total, plus the last Environment played for the Planet map. Loads from the SaveService once and saves after every clear or
+    /// start that changes something. Purchases are not checked here (T43).
     /// </summary>
     public sealed class ProgressService
     {
@@ -19,7 +20,11 @@ namespace Bubbling.Platform.Saves
             _save = save ?? throw new System.ArgumentNullException(nameof(save));
             _data = save.Load();
             ReadLevels();
+            LastEnvironment = ReadEnvironment(_data.LastEnvironment);
         }
+
+        /// <summary>The Environment of the Level last started from the Planet map; Grass before any, or when the save names none we know.</summary>
+        public Environment LastEnvironment { get; private set; }
 
         /// <summary>The sum of the best Stars of every cleared Level.</summary>
         public int StarTotal { get; private set; }
@@ -78,6 +83,35 @@ namespace Bubbling.Platform.Saves
             WriteLevels();
             _save.Save(_data);
             return true;
+        }
+
+        /// <summary>
+        /// Records that a Level was started, so the Planet map opens on its Environment next time, and saves when that Environment changes.
+        /// A dev test Level is ignored. True when the progress changed.
+        /// </summary>
+        public bool RecordPlayed(LevelId id)
+        {
+            if (!id.IsCampaignLevel || id.Environment == LastEnvironment)
+            {
+                return false;
+            }
+
+            LastEnvironment = id.Environment;
+            _data.LastEnvironment = id.Environment.ToString();
+            _save.Save(_data);
+            return true;
+        }
+
+        // A campaign Environment by name; Grass for an empty, unknown or non-campaign name (numbers are refused too).
+        private static Environment ReadEnvironment(string name)
+        {
+            if (string.IsNullOrEmpty(name) || char.IsDigit(name[0]) || !System.Enum.TryParse(name, out Environment environment)
+                || environment < Environment.Grass || environment > Environment.Final)
+            {
+                return Environment.Grass;
+            }
+
+            return environment;
         }
 
         private void ReadLevels()

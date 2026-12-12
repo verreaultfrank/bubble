@@ -39,7 +39,7 @@ Assets/
 | Assembly | Holds | May reference |
 |---|---|---|
 | `Bubbling.Simulation` | Rules, `SphereMath`, Bubble/Rope/player/Hazard state, the tick and `TickAccumulator`, Bubble kinds' behavior hooks, Level validator logic, and the gameplay data asset types (`LevelDefinition`, `BubbleKind`) | `UnityEngine` math types, plus `ScriptableObject` for data-only assets (ADR 0007). No `MonoBehaviour`, `GameObject`, `Time`, `UnityEngine.Random`, PhysX |
-| `Bubbling.Platform` | `SceneLoader`, save, IAP, parental gate logic, platform queries | Simulation (for data types) |
+| `Bubbling.Platform` | `SceneLoader`, save, the Planet map rules (`PlanetMap`), IAP, parental gate logic, platform queries | Simulation (for data types) |
 | `Bubbling.Game` | Boot and scene entry components, views, input, camera, HUD, Planet map, audio playback, the `Strings` table, dev overlay | Simulation, Platform |
 | `Bubbling.Editor` | Relief mesh baking, Level tools, validator menu | All of the above |
 | `Bubbling.Tests.EditMode` | The `PrePush` suite | Simulation, Platform, Editor (and URP's runtime assembly, for the settings tests) |
@@ -95,7 +95,8 @@ New Environments add data plus small classes, never a central switch.
 - **Boot** (`Assets/Scenes/Boot.unity`, first in the build list) loads first and stays loaded. Its one component, `BootEntry`, turns on EnhancedTouch and creates the plain C# services into one `BootServices` object: `SceneLoader` now; `SaveService`, `ProgressService`, `PurchaseService` (Unity IAP, behind the parental gate) and `AudioService` as their Tickets land.
 - The **Planet map** scene and each **Level** scene are loaded additively on top and swapped by `SceneLoader` (Platform). It unloads only the scene it loaded, never Boot, and keeps only the latest request made while loading. The loaded scene becomes the active scene.
 - Each scene has one entry component (`PlanetMapEntry`, `LevelEntry`) on a root object that implements `ISceneEntry`. Once the scene is loaded, `BootEntry` calls its `Init(BootServices)`, and the entry passes the services it needs down explicitly (constructor or `Init` method).
-- In a build, Boot loads the scene at build index 1 (the Planet map, once it exists).
+- In a build, Boot loads the scene at build index 1, the Planet map (`Assets/Scenes/PlanetMap.unity`, `GameScenes.PlanetMap`).
+- **Planet map:** `PlanetMapEntry` shows the six Environment Planets and the shown Environment's six Level nodes, and opens on the last Environment played. Its rules (node state Locked, Open or Cleared, best Stars per node, open Environments, the Star total, which tap plays) are the plain `PlanetMap` class (`Bubbling.Platform.Map`) over `ProgressService`, with PrePush tests. The scene holds a table from each `LevelId` to its scene path; a Level with no scene yet shows but plays nothing, and a build plays only scenes in the build list. Back to map, on the pause menu and on both end screens, loads the Planet map.
 - No other singletons, no `DontDestroyOnLoad` objects besides Boot, no `FindObjectOfType` or `Find`.
 - In the Editor, pressing Play in any scene other than Boot starts from Boot, which then loads that scene on top (`PlayModeStartScene` in `Bubbling.Editor` sets `EditorSceneManager.playModeStartScene`). A Test Runner PlayMode run is the exception: the hook clears the start scene, so tests start from their own scene (#96). The open scene is loaded from disk, so unsaved changes are not in Play.
 
@@ -103,8 +104,8 @@ New Environments add data plus small classes, never a central switch.
 
 - One JSON file in `Application.persistentDataPath`, with a `version` field: unlocked Levels, Stars, equipped Loadout and Skin, settings.
 - Written atomically: write a temp file, then replace the old one.
-- `SaveService` (`Bubbling.Platform.Saves`) reads and writes `save.json`; `SaveMigrations` upgrades older versions on load. A missing or unreadable file loads as empty progress. Version 1 holds each cleared Level's best Stars, keyed by Environment name and Level number.
-- `ProgressService` (same namespace) owns the progress rules: linear unlocks in campaign order (Grass 1 always open; a Level opens once the one before it is cleared, so an Environment's Level 6 opens the next Environment's Level 1), the best-Stars merge (a worse replay never lowers Stars) and the Star total. Boot creates both; `LevelEntry` records the Stars when `LevelCleared` fires.
+- `SaveService` (`Bubbling.Platform.Saves`) reads and writes `save.json`; `SaveMigrations` upgrades older versions on load. A missing or unreadable file loads as empty progress. Version 1 holds each cleared Level's best Stars, keyed by Environment name and Level number, and the last Environment played (`_lastEnvironment`, by name; a file without it reads as Grass).
+- `ProgressService` (same namespace) owns the progress rules and the last Environment played (`RecordPlayed`, set when the Planet map starts a Level, so the map opens on it): linear unlocks in campaign order (Grass 1 always open; a Level opens once the one before it is cleared, so an Environment's Level 6 opens the next Environment's Level 1), the best-Stars merge (a worse replay never lowers Stars) and the Star total. Boot creates both; `LevelEntry` records the Stars when `LevelCleared` fires.
 - Each `LevelDefinition` names its Environment and Level number (`LevelId`). Dev test Levels have Environment None and save nothing.
 - Migration functions upgrade old versions on load; each one has a test.
 - Purchases are never trusted from the save: entitlement always comes from Unity IAP and Restore.

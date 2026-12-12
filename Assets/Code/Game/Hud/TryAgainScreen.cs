@@ -6,7 +6,8 @@ using EnhancedTouch = UnityEngine.InputSystem.EnhancedTouch;
 namespace Bubbling.Game.Hud
 {
     /// <summary>
-    /// The screen shown when the last Life is lost: one Try again button that restarts the Level. A tap or click on the button presses it;
+    /// The screen shown when the last Life is lost: a Try again button that restarts the Level, and a Back to map
+    /// button. A tap or click on the button presses it;
     /// Space and Enter also press it in the Editor. Placeholder look until the UI art lands.
     /// </summary>
     public sealed class TryAgainScreen : MonoBehaviour
@@ -14,11 +15,13 @@ namespace Bubbling.Game.Hud
         [SerializeField] private GameObject _root;
         [SerializeField] private RectTransform _button;
         [SerializeField] private UnityEngine.UI.Text _label;
+        [SerializeField] private HudButton _backToMap;
 
-        /// <summary>Hidden, with its button label from the Strings table.</summary>
+        /// <summary>Hidden, with its button labels from the Strings table.</summary>
         public void Prepare()
         {
             _label.text = Strings.TryAgain;
+            _backToMap.Prepare(Strings.BackToMap);
             _root.SetActive(false);
         }
 
@@ -38,6 +41,12 @@ namespace Bubbling.Game.Hud
         public bool ReadPressed()
         {
             return _root.activeSelf && (ReadTouch() || ReadMouse() || ReadKeyboard());
+        }
+
+        /// <summary>Whether the Back to map button was pressed this frame; always false while the screen is hidden.</summary>
+        public bool ReadBackToMap()
+        {
+            return _root.activeSelf && _backToMap.ReadPressed();
         }
 
         private bool ReadTouch()

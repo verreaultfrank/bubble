@@ -8,5 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Boot.unity
     guid: c0447ba756730f242945cab7972de266
+  - enabled: 1
+    path: Assets/Scenes/PlanetMap.unity
+    guid: e919f940d514e2042a47bc380615247e
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

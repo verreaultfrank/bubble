@@ -14,8 +14,8 @@ namespace Bubbling.Game.Hud
     }
 
     /// <summary>
-    /// The pause menu over the Level: Resume, Try again and Back to map. Escape also resumes. Back to map is a dimmed placeholder until the
-    /// Planet map lands (T21). Placeholder look until the UI art lands.
+    /// The pause menu over the Level: Resume, Try again and Back to map. Escape also resumes. Back to map returns to the Planet map.
+    /// Placeholder look until the UI art lands.
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
     {
@@ -31,7 +31,7 @@ namespace Bubbling.Game.Hud
             _title.text = Strings.Paused;
             _resume.Prepare(Strings.Resume);
             _tryAgain.Prepare(Strings.TryAgain);
-            _backToMap.Prepare(Strings.BackToMap, interactable: false);
+            _backToMap.Prepare(Strings.BackToMap);
             _root.SetActive(false);
         }
 

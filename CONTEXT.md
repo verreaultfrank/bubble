@@ -174,7 +174,10 @@ A family of Bubble behavior (baseline, Clay, Soap, Droplet, Ice Droplet, Ember, 
 The Bubble kind an Ember splits into: it looks dark and unlit and behaves like a baseline Bubble, never growing, so an Ember's split chain stays finite.
 
 **Progress**:
-What the save file keeps of the campaign: each cleared Level's best Stars. A Level is unlocked once the Level before it is cleared (Grass 1 always is), a worse replay never lowers its Stars, and the Star total is the sum of the best Stars (`ProgressService`).
+What the save file keeps of the campaign: each cleared Level's best Stars, and the last Environment played. A Level is unlocked once the Level before it is cleared (Grass 1 always is), a worse replay never lowers its Stars, and the Star total is the sum of the best Stars (`ProgressService`).
+
+**Planet map**:
+The level select the game opens to: the six Environment Planets in a row and the shown Environment's six Level nodes. A node is Locked (grey, with a lock and no text), Open or Cleared (with its best Stars); the Star total shows at the top. It opens on the last Environment played; Back to map returns to it from a Level.
 
 **Boot scene**:
 The first scene loaded, which stays loaded and holds the shared services (save, progress, purchases, audio, scene loading). The Planet map and Level scenes load on top of it.
