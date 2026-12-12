@@ -217,6 +217,59 @@ namespace Bubbling.Tests.EditMode
             Assert.That(Vector3.Dot(frame.Forward, frame.Right), Is.EqualTo(0f).Within(Tolerance));
         }
 
+        [Test]
+        [Category("PrePush")]
+        public void HeadingToward_PointsAlongTheSurface_TowardTheTarget()
+        {
+            Vector3 heading = SphereMath.HeadingToward(Vector3.up, new Vector3(0f, 1f, 1f));
+
+            AssertClose(heading, Vector3.forward);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void HeadingToward_PointsTowardATargetBehindTheHorizon()
+        {
+            Vector3 heading = SphereMath.HeadingToward(Vector3.up, new Vector3(1f, -1f, 0f));
+
+            AssertClose(heading, Vector3.right);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void HeadingToward_IsZero_ForTheSamePoint()
+        {
+            AssertClose(SphereMath.HeadingToward(Vector3.up, Vector3.up * 3f), Vector3.zero);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void IsAboveHorizon_IsTrue_ForAPointOnTheNearSide()
+        {
+            Assert.That(SphereMath.IsAboveHorizon(new Vector3(0f, 21f, 0f), new Vector3(0f, 60f, 0f), Radius), Is.True);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void IsAboveHorizon_IsFalse_ForAPointOnTheFarSide()
+        {
+            Assert.That(SphereMath.IsAboveHorizon(new Vector3(0f, -21f, 0f), new Vector3(0f, 60f, 0f), Radius), Is.False);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void IsAboveHorizon_IsFalse_JustPastTheHorizon_AndTrue_JustBeforeIt()
+        {
+            // From 60 up on a radius 20 Planet, a point 0.01 above the surface drops behind it at acos(20 / 60) + acos(20 / 20.01),
+            // about 72.3 degrees from the top.
+            Vector3 eye = new Vector3(0f, 60f, 0f);
+            Vector3 before = SphereMath.AlongGreatCircle(Vector3.up, Vector3.forward, 68f) * (Radius + 0.01f);
+            Vector3 past = SphereMath.AlongGreatCircle(Vector3.up, Vector3.forward, 76f) * (Radius + 0.01f);
+
+            Assert.That(SphereMath.IsAboveHorizon(before, eye, Radius), Is.True);
+            Assert.That(SphereMath.IsAboveHorizon(past, eye, Radius), Is.False);
+        }
+
         private static void AssertClose(Vector3 actual, Vector3 expected)
         {
             Assert.That(Vector3.Distance(actual, expected), Is.LessThan(Tolerance), $"expected {expected:F4}, got {actual:F4}");

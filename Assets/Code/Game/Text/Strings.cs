@@ -14,5 +14,17 @@ namespace Bubbling.Game.Text
 
         /// <summary>The HUD's Lives counter; {0} is how many Lives the player has left.</summary>
         public const string Lives = "Lives: {0}";
+
+        /// <summary>The HUD's pause button.</summary>
+        public const string PauseButton = "II";
+
+        /// <summary>The title of the pause menu.</summary>
+        public const string Paused = "Paused";
+
+        /// <summary>The pause menu button that continues the attempt.</summary>
+        public const string Resume = "Resume";
+
+        /// <summary>The pause menu button that leaves the Level for the Planet map.</summary>
+        public const string BackToMap = "Back to map";
     }
 }

@@ -94,6 +94,12 @@ How strongly a Bubble kind is moved by Hazards that push Bubbles, as a multiple 
 **Playfield**:
 The whole Planet surface: reachable by the player and Bubbles. The HUD shows a remaining-Bubbles counter, plus an edge arrow to the nearest Bubble when none is on screen.
 
+**Edge arrow**:
+The HUD arrow at the screen's edge shown when no Bubble is on screen. It points along the Planet's surface toward the Bubble nearest the player, measured as the arc between them. A Bubble is on screen when its centre is inside the camera's view and not hidden behind the Planet.
+
+**Pause**:
+Stops the Simulation stepping, with no catch-up on resume, so the attempt continues exactly where it stopped. The HUD's pause button (or Escape, the Android back button) opens the pause menu: Resume, Try again and Back to map. The game also pauses when the app goes to the background.
+
 **Leash camera**:
 The gameplay camera. It sits on a high sphere around the Planet, looks at the Planet's centre, and follows the player only once they move past a leash angle. Inherited from the Legacy prototype and chosen in prototype #9.
 
