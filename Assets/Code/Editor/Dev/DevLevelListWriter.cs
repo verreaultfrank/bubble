@@ -48,7 +48,7 @@ namespace Bubbling.Editor.Dev
         public static bool Refresh()
         {
             string source = Source(LevelProjectScan.FindLevelScenePaths());
-            if (File.Exists(OutputPath) && File.ReadAllText(OutputPath) == source)
+            if (File.Exists(OutputPath) && ReadNormalized(OutputPath) == source)
             {
                 return false;
             }
@@ -56,6 +56,12 @@ namespace Bubbling.Editor.Dev
             File.WriteAllText(OutputPath, source);
             AssetDatabase.ImportAsset(OutputPath);
             return true;
+        }
+
+        /// <summary>A file's text with CRLF line ends turned to LF, as git may check it out either way.</summary>
+        public static string ReadNormalized(string path)
+        {
+            return File.ReadAllText(path).Replace("\r\n", "\n");
         }
     }
 }

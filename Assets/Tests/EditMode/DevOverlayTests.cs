@@ -1,4 +1,3 @@
-using System.IO;
 using System.Linq;
 using Bubbling.Editor.Dev;
 using Bubbling.Editor.Levels;
@@ -103,7 +102,7 @@ namespace Bubbling.Tests.EditMode
                 Is.EqualTo(LevelProjectScan.FindLevelScenePaths()),
                 "DevLevelList.cs is out of step with Assets/Levels/: run Bubbling > Dev > Refresh Level list.");
             Assert.That(
-                File.ReadAllText(DevLevelListWriter.OutputPath),
+                DevLevelListWriter.ReadNormalized(DevLevelListWriter.OutputPath),
                 Is.EqualTo(DevLevelListWriter.Source(DevLevelList.ScenePaths)),
                 "DevLevelList.cs was edited by hand: run Bubbling > Dev > Refresh Level list.");
         }
