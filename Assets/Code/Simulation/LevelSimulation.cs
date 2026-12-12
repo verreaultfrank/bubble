@@ -38,8 +38,9 @@ namespace Bubbling.Simulation
             _playerTuning = playerTuning;
             _ropeTuning = ropeTuning;
             PlanetRadius = PlanetRadii.For(definition.PlanetRadiusStep);
+            Relief = Relief.For(definition);
             ParTimeTicks = definition.ParTimeSeconds * SimulationClock.TicksPerSecond;
-            Player = new PlayerState(TangentFrame.Create(Vector3.up, Vector3.forward), 0f);
+            Player = new PlayerState(PlayerStart.Frame, 0f, Relief.HeightAt(PlayerStart.Frame.Up));
             PreviousPlayer = Player;
 
             IReadOnlyList<BubbleSpawn> spawns = definition.BubbleSpawns;
@@ -50,7 +51,7 @@ namespace Bubbling.Simulation
             var tunings = new List<BubbleKindTuning>();
             for (int i = 0; i < spawns.Count; i++)
             {
-                BubbleState bubble = BubbleMotion.Spawn(spawns[i], TuningFor(spawns[i].Kind, kinds, tunings), Player.Frame, PlanetRadius);
+                BubbleState bubble = BubbleMotion.Spawn(spawns[i], TuningFor(spawns[i].Kind, kinds, tunings), Player.Frame, Relief, PlanetRadius);
                 _bubbles.Add(bubble);
                 _previousBubbles.Add(bubble);
             }
@@ -58,6 +59,9 @@ namespace Bubbling.Simulation
 
         /// <summary>The Planet's radius in metres.</summary>
         public float PlanetRadius { get; }
+
+        /// <summary>The Planet's Relief: the surface at a direction is PlanetRadius plus Relief.HeightAt.</summary>
+        public Relief Relief { get; }
 
         /// <summary>The player after the latest tick.</summary>
         public PlayerState Player { get; private set; }
@@ -122,12 +126,12 @@ namespace Bubbling.Simulation
             _events.Clear();
             ElapsedTicks++;
             PreviousPlayer = Player;
-            Player = PlayerMotion.Step(Player, input.Move, _playerTuning, PlanetRadius);
+            Player = PlayerMotion.Step(Player, input.Move, _playerTuning, Relief, PlanetRadius);
 
             for (int i = 0; i < _bubbles.Count; i++)
             {
                 _previousBubbles[i] = _bubbles[i];
-                _bubbles[i] = BubbleMotion.Step(_bubbles[i], PlanetRadius);
+                _bubbles[i] = BubbleMotion.Step(_bubbles[i], Relief, PlanetRadius);
             }
 
             StepHits();
@@ -186,8 +190,14 @@ namespace Bubbling.Simulation
             }
 
             Rope = RopeMotion.Grow(Rope, _ropeTuning);
-            int touched = RopeMotion.FirstTouched(Rope, _bubbles, PlanetRadius);
-            if (touched >= 0)
+            int touched = RopeMotion.FirstTouched(Rope, _bubbles, PlanetRadius, out float touchedDistance);
+            float blockedDistance = RopeMotion.FirstBlockedDistance(Rope, Relief, PlanetRadius);
+            if (blockedDistance >= 0f && (touched < 0 || blockedDistance < touchedDistance))
+            {
+                // Blocking Relief stops the Rope before any Bubble behind it: it retracts and pops nothing (CONTEXT.md, Rope).
+                Rope = RopeState.None;
+            }
+            else if (touched >= 0)
             {
                 PopBubble(touched);
                 Rope = RopeState.None;

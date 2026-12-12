@@ -46,6 +46,28 @@ namespace Bubbling.Tests.EditMode
             return definition;
         }
 
+        public static LevelDefinition WithRelief(LevelDefinition definition, params ReliefFeature[] features)
+        {
+            var serialized = new SerializedObject(definition);
+            SerializedProperty list = serialized.FindProperty("_reliefFeatures");
+            list.arraySize = features.Length;
+            for (int i = 0; i < features.Length; i++)
+            {
+                SerializedProperty element = list.GetArrayElementAtIndex(i);
+                element.FindPropertyRelative("_shape").enumValueIndex = (int)features[i].Shape;
+                element.FindPropertyRelative("_arcDegrees").floatValue = features[i].ArcDegrees;
+                element.FindPropertyRelative("_bearingDegrees").floatValue = features[i].BearingDegrees;
+                element.FindPropertyRelative("_headingDegrees").floatValue = features[i].HeadingDegrees;
+                element.FindPropertyRelative("_length").floatValue = features[i].Length;
+                element.FindPropertyRelative("_radius").floatValue = features[i].Radius;
+                element.FindPropertyRelative("_height").floatValue = features[i].Height;
+                element.FindPropertyRelative("_blocking").boolValue = features[i].Blocking;
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return definition;
+        }
+
         public static void Run(LevelSimulation simulation, int ticks)
         {
             for (int i = 0; i < ticks; i++)

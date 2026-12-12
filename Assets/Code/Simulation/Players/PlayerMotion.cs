@@ -3,11 +3,11 @@ using UnityEngine;
 
 namespace Bubbling.Simulation.Players
 {
-    /// <summary>One tick of walking: instant turning, sharp turns cost momentum, no jump (prototype #9).</summary>
+    /// <summary>One tick of walking: instant turning, sharp turns cost momentum, no jump (prototype #9). The feet follow the Relief.</summary>
     public static class PlayerMotion
     {
         /// <summary>The player one tick later, given the move input in world space (length 0 to 1).</summary>
-        public static PlayerState Step(in PlayerState player, Vector3 move, in PlayerTuning tuning, float planetRadius)
+        public static PlayerState Step(in PlayerState player, Vector3 move, in PlayerTuning tuning, Relief relief, float planetRadius)
         {
             TangentFrame frame = player.Frame;
             float speed = player.Speed;
@@ -33,7 +33,7 @@ namespace Bubbling.Simulation.Players
             speed = Mathf.MoveTowards(speed, targetSpeed, rate * SimulationClock.SecondsPerTick);
 
             frame = SphereMath.Travel(frame, frame.Forward * (speed * SimulationClock.SecondsPerTick), planetRadius);
-            return new PlayerState(frame, speed);
+            return new PlayerState(frame, speed, relief.HeightAt(frame.Up));
         }
     }
 }
