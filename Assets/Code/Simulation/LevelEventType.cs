@@ -11,5 +11,11 @@ namespace Bubbling.Simulation
 
         /// <summary>The last Bubble was popped: the Level is cleared.</summary>
         LevelCleared,
+
+        /// <summary>A Bubble touched the player: one Life is lost and the invulnerability starts.</summary>
+        PlayerHit,
+
+        /// <summary>The hit cost the last Life: the attempt is over.</summary>
+        LevelFailed,
     }
 }

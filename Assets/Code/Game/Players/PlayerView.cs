@@ -3,15 +3,42 @@ using UnityEngine;
 
 namespace Bubbling.Game.Players
 {
-    /// <summary>Shows the player: puts the root at the player's feet, upright and facing along the Simulation's tangent frame.</summary>
+    /// <summary>Shows the player: puts the root at the player's feet, upright and facing along the Simulation's tangent frame, and blinks them while invulnerable.</summary>
     public sealed class PlayerView : MonoBehaviour
     {
+        // Each blink phase lasts this many ticks: 5 blinks a second at 60 Hz.
+        private const int BlinkTicks = 6;
+
+        private Renderer[] _renderers = new Renderer[0];
+        private bool _visible = true;
+
+        private void Awake()
+        {
+            _renderers = GetComponentsInChildren<Renderer>(true);
+        }
+
         /// <summary>Places the player for a frame, height and Planet radius.</summary>
         public void Show(in TangentFrame frame, float height, float planetRadius)
         {
             transform.SetPositionAndRotation(
                 SphereMath.ToWorld(frame.Up, height, planetRadius),
                 Quaternion.LookRotation(frame.Forward, frame.Up));
+        }
+
+        /// <summary>Blinks the player while <paramref name="invulnerableTicksLeft"/> is above 0, ending visible; steady otherwise.</summary>
+        public void ShowInvulnerable(int invulnerableTicksLeft)
+        {
+            bool visible = invulnerableTicksLeft <= 0 || (invulnerableTicksLeft / BlinkTicks) % 2 == 0;
+            if (visible == _visible)
+            {
+                return;
+            }
+
+            _visible = visible;
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                _renderers[i].enabled = visible;
+            }
         }
     }
 }
