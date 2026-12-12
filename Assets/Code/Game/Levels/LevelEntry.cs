@@ -1,7 +1,9 @@
 using Bubbling.Game.Boot;
+using Bubbling.Game.Bubbles;
 using Bubbling.Game.Cameras;
 using Bubbling.Game.Input;
 using Bubbling.Game.Players;
+using Bubbling.Game.Weapons;
 using Bubbling.Simulation;
 using Bubbling.Simulation.Levels;
 using Bubbling.Simulation.Planets;
@@ -12,7 +14,7 @@ using UnityEngine.InputSystem;
 
 namespace Bubbling.Game.Levels
 {
-    /// <summary>A Level scene's entry component: builds the LevelSimulation from the scene's LevelDefinition, steps it at 60 Hz and shows it through the views.</summary>
+    /// <summary>A Level scene's entry component: builds the LevelSimulation from the scene's LevelDefinition, steps it at 60 Hz from the Move stick and the fire button, and shows it through the views.</summary>
     public sealed class LevelEntry : MonoBehaviour, ISceneEntry
     {
         [SerializeField] private LevelDefinition _definition;
@@ -20,9 +22,15 @@ namespace Bubbling.Game.Levels
         [SerializeField] private PlayerView _player;
         [SerializeField] private LeashCamera _camera;
         [SerializeField] private MoveStick _moveStick;
+        [SerializeField] private FireButton _fireButton;
+        [SerializeField] private BubblesView _bubbles;
+        [SerializeField] private RopeView _rope;
 
         private readonly TickAccumulator _accumulator = new TickAccumulator();
         private LevelSimulation _simulation;
+
+        // A press waits here until a tick takes it, so frames that step no tick never drop it.
+        private bool _firePending;
 
         /// <summary>While true the Simulation does not step; views hold still.</summary>
         public bool Paused
@@ -38,6 +46,9 @@ namespace Bubbling.Game.Levels
             _planet.Show(_simulation.PlanetRadius);
             _player.Show(_simulation.Player.Frame, _simulation.Player.Height, _simulation.PlanetRadius);
             _camera.Snap(_simulation.Player.Frame, _simulation.PlanetRadius);
+            _bubbles.Prepare(_simulation.MaxBubbles);
+            _bubbles.Show(_simulation, 1f);
+            _rope.Show(_simulation.PreviousRope, _simulation.Rope, 1f);
         }
 
         private void Update()
@@ -55,16 +66,29 @@ namespace Bubbling.Game.Levels
             }
 #endif
 
-            var input = new TickInput(WorldMove(_moveStick.Read()));
+            Vector3 move = WorldMove(_moveStick.Read());
+            bool firePressed = _fireButton.ReadPressed();
+            if (Paused)
+            {
+                _firePending = false;
+            }
+            else if (firePressed)
+            {
+                _firePending = true;
+            }
+
             int steps = _accumulator.Advance(Time.deltaTime);
             for (int i = 0; i < steps; i++)
             {
-                _simulation.Step(input);
+                _simulation.Step(new TickInput(move, _firePending));
+                _firePending = false;
             }
 
             TangentFrame frame = SphereMath.Interpolate(_simulation.PreviousPlayer.Frame, _simulation.Player.Frame, _accumulator.Alpha);
             _player.Show(frame, _simulation.Player.Height, _simulation.PlanetRadius);
             _camera.Follow(frame.Up, _simulation.PlanetRadius);
+            _bubbles.Show(_simulation, _accumulator.Alpha);
+            _rope.Show(_simulation.PreviousRope, _simulation.Rope, _accumulator.Alpha);
         }
 
         private void OnApplicationPause(bool pauseStatus)

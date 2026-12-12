@@ -1,0 +1,46 @@
+using Bubbling.Simulation.Planets;
+using UnityEngine;
+
+namespace Bubbling.Game.Bubbles
+{
+    /// <summary>Shows one Bubble: a unit-diameter body scaled to its radius, and its blob Bubble shadow straight under it on the surface.</summary>
+    public sealed class BubbleView : MonoBehaviour
+    {
+        [SerializeField] private Transform _body;
+        [SerializeField] private Transform _shadow;
+
+        [Tooltip("Shadow diameter as a multiple of the Bubble's, on the ground and at the highest apex (prototype #9).")]
+        [SerializeField] private Vector2 _shadowScaleLowHigh = new Vector2(1.1f, 0.7f);
+
+        [Tooltip("Height of the Bubble's lowest point at which the shadow is at its smallest.")]
+        [SerializeField] private float _shadowHighHeight = 8f;
+
+        [Tooltip("How far the shadow floats above the surface, so it never sinks into the ground.")]
+        [SerializeField] private float _shadowLift = 0.03f;
+
+        [SerializeField] private float _shadowThickness = 0.005f;
+
+        /// <summary>Places the Bubble and its shadow for a spot, height of its lowest point and radius.</summary>
+        public void Show(in TangentFrame frame, float height, float radius, float planetRadius)
+        {
+            var upright = Quaternion.LookRotation(frame.Forward, frame.Up);
+            _body.SetPositionAndRotation(SphereMath.ToWorld(frame.Up, height + radius, planetRadius), upright);
+            _body.localScale = Vector3.one * (radius * 2f);
+
+            float diameter = radius * 2f * Mathf.Lerp(_shadowScaleLowHigh.x, _shadowScaleLowHigh.y, Mathf.Clamp01(height / _shadowHighHeight));
+            _shadow.SetPositionAndRotation(SphereMath.ToWorld(frame.Up, _shadowLift, planetRadius), upright);
+            _shadow.localScale = new Vector3(diameter, _shadowThickness, diameter);
+            SetVisible(true);
+        }
+
+        /// <summary>Shows or hides the Bubble and its shadow.</summary>
+        public void SetVisible(bool visible)
+        {
+            if (_body.gameObject.activeSelf != visible)
+            {
+                _body.gameObject.SetActive(visible);
+                _shadow.gameObject.SetActive(visible);
+            }
+        }
+    }
+}
