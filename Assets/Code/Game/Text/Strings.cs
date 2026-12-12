@@ -26,5 +26,8 @@ namespace Bubbling.Game.Text
 
         /// <summary>The pause menu button that leaves the Level for the Planet map.</summary>
         public const string BackToMap = "Back to map";
+
+        /// <summary>The Planet map's Star total; {0} is the sum of the best Stars of every cleared Level.</summary>
+        public const string StarTotal = "Stars: {0}";
     }
 }

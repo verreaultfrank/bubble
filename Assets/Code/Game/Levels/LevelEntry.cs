@@ -24,6 +24,7 @@ namespace Bubbling.Game.Levels
     /// <summary>
     /// A Level scene's entry component: builds the LevelSimulation from the scene's LevelDefinition, steps it at 60 Hz from the Move stick
     /// and the fire button, and shows it through the views. Try again starts a new attempt in place. The pause button and Escape pause it.
+    /// Back to map, on the pause menu and on both end screens, returns to the Planet map.
     /// </summary>
     public sealed class LevelEntry : MonoBehaviour, ISceneEntry
     {
@@ -46,6 +47,8 @@ namespace Bubbling.Game.Levels
         private readonly TickAccumulator _accumulator = new TickAccumulator();
         private LevelSimulation _simulation;
         private ProgressService _progress;
+        private Bubbling.Platform.Scenes.SceneLoader _sceneLoader;
+        private bool _leaving;
 
         // A press waits here until a tick takes it, so frames that step no tick never drop it.
         private bool _firePending;
@@ -69,6 +72,7 @@ namespace Bubbling.Game.Levels
         public void Init(BootServices services)
         {
             _progress = services.Progress;
+            _sceneLoader = services.SceneLoader;
             _simulation = new LevelSimulation(_definition);
             _planet.Show(_simulation.PlanetRadius);
             _bubbles.Prepare(_simulation.MaxBubbles);
@@ -126,6 +130,13 @@ namespace Bubbling.Game.Levels
             ShowNewAttempt();
         }
 
+        // Leaves the Level for the Planet map; the attempt is dropped and nothing more is read or stepped.
+        private void BackToMap()
+        {
+            _leaving = true;
+            _sceneLoader.Load(GameScenes.PlanetMap);
+        }
+
         private void ShowNewAttempt()
         {
             _player.Show(_simulation.Player.Frame, _simulation.Player.Height, _simulation.PlanetRadius);
@@ -140,8 +151,14 @@ namespace Bubbling.Game.Levels
 
         private void Update()
         {
-            if (_simulation == null)
+            if (_simulation == null || _leaving)
             {
+                return;
+            }
+
+            if ((_simulation.IsFailed && _tryAgain.ReadBackToMap()) || (_simulation.IsCleared && _levelCleared.ReadBackToMap()))
+            {
+                BackToMap();
                 return;
             }
 
@@ -160,6 +177,12 @@ namespace Bubbling.Game.Levels
                 if (choice == PauseChoice.TryAgain)
                 {
                     TryAgain();
+                    return;
+                }
+
+                if (choice == PauseChoice.BackToMap)
+                {
+                    BackToMap();
                     return;
                 }
 
