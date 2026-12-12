@@ -1,0 +1,201 @@
+# Bubbling Bubble: Android build to the Play closed test track (#56).
+# Owner: the Release Engineer. Run it by hand: Actions > "Android to Play closed test" > Run workflow.
+#
+# 1. test:   the PrePush EditMode tests (the same suite as the Gate), Unity 6000.3.30f1 through GameCI.
+# 2. build:  a signed Android App Bundle (.aab). Version code = run number + VERSION_CODE_BASE, so it always goes up.
+# 3. upload: the .aab to the Play closed test track (skipped when the "upload" box is unticked).
+#
+# Repository secrets (Settings > Secrets and variables > Actions > Secrets). Never commit any of them.
+#   UNITY_LICENSE                     contents of Unity_lic.ulf (Unity Personal)
+#   UNITY_EMAIL, UNITY_PASSWORD       the Unity account that owns that license
+#   ANDROID_KEYSTORE_BASE64           the upload keystore, base64-encoded
+#   ANDROID_KEYSTORE_PASS             the keystore password
+#   ANDROID_KEYALIAS_NAME             the key alias inside the keystore
+#   ANDROID_KEYALIAS_PASS             the key password
+#   GOOGLE_PLAY_SERVICE_ACCOUNT_JSON  the Play service account's JSON key (only needed to upload)
+# Repository variable (Settings > Secrets and variables > Actions > Variables): not secret.
+#   ANDROID_PACKAGE_NAME              the app's package name, the same as Player settings > Android > Package Name
+#
+# GitHub only offers "Run workflow" for a workflow that is on the default branch (master).
+
+name: Android to Play closed test
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload the build to Google Play (untick for a build-only run)
+        type: boolean
+        default: true
+      track:
+        description: Play track ID ("alpha" is the default closed testing track)
+        type: string
+        default: alpha
+      releaseStatus:
+        description: Release status ("draft" until the app has passed its first Play review, then "completed")
+        type: choice
+        options:
+          - draft
+          - completed
+        default: draft
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-play
+  cancel-in-progress: false
+
+env:
+  UNITY_VERSION: 6000.3.30f1
+  # Raise this only if the run number ever restarts (e.g. this file is renamed), so version codes keep going up.
+  VERSION_CODE_BASE: 0
+
+jobs:
+  test:
+    name: PrePush EditMode tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check the Unity secrets exist
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$UNITY_LICENSE" ] || missing="$missing UNITY_LICENSE"
+          [ -n "$UNITY_EMAIL" ] || missing="$missing UNITY_EMAIL"
+          [ -n "$UNITY_PASSWORD" ] || missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Library
+          key: Library-EditMode-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-EditMode-
+
+      - name: Run the PrePush tests
+        uses: game-ci/unity-test-runner@32e57712352b500e17974b245a6dce9e11a73213 # v4.4.0
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          testMode: editmode
+          customParameters: -testCategory PrePush
+          artifactsPath: test-results
+
+      - name: Keep the test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prepush-test-results
+          path: test-results
+          retention-days: 14
+          if-no-files-found: warn
+
+  build:
+    name: Signed Android App Bundle
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check the secrets exist
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEYALIAS_NAME: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          ANDROID_KEYALIAS_PASS: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          ANDROID_PACKAGE_NAME: ${{ vars.ANDROID_PACKAGE_NAME }}
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          missing=""
+          for name in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASS ANDROID_KEYALIAS_NAME ANDROID_KEYALIAS_PASS; do
+            eval "value=\${$name}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          if [ "$UPLOAD" = "true" ]; then
+            [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ] || missing="$missing GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"
+            [ -n "$ANDROID_PACKAGE_NAME" ] || missing="$missing ANDROID_PACKAGE_NAME(variable)"
+          fi
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets or variables:$missing"; exit 1; fi
+
+      - name: Work out the version
+        id: version
+        run: |
+          code=$((VERSION_CODE_BASE + GITHUB_RUN_NUMBER))
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=0.1.$code" >> "$GITHUB_OUTPUT"
+          echo "Version 0.1.$code, version code $code" >> "$GITHUB_STEP_SUMMARY"
+
+      # The Android editor image is large; make room on the runner first.
+      - uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: true
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-Android-
+
+      - name: Build the signed .aab
+        uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1 # v5.0.1
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+          targetPlatform: Android
+          buildName: BubblingBubble
+          versioning: Custom
+          version: ${{ steps.version.outputs.name }}
+          androidVersionCode: ${{ steps.version.outputs.code }}
+          androidExportType: androidAppBundle
+          androidTargetSdkVersion: AndroidApiLevel36
+          # GameCI writes the decoded keystore to this file name inside the build; it is never committed.
+          androidKeystoreName: upload.keystore
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+
+      - name: Keep the .aab
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: BubblingBubble-${{ steps.version.outputs.name }}-aab
+          path: build/Android/BubblingBubble.aab
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload to the Play closed test track
+        if: inputs.upload
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ vars.ANDROID_PACKAGE_NAME }}
+          releaseFiles: build/Android/BubblingBubble.aab
+          releaseName: ${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }})
+          track: ${{ inputs.track }}
+          status: ${{ inputs.releaseStatus }}

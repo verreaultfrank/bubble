@@ -74,7 +74,7 @@ A committed git `pre-push` hook in `tools/githooks/pre-push`, turned on with `gi
 
 - **Time budget:** under 2 minutes with a warm Library. If the Gate goes over, the QA Engineer files a Ticket to trim it.
 - **Editor open:** batchmode can't open a project the Editor already has open, so the hook fails with "close Unity and push again". The agent tells the Client in one line and waits. It never skips the Gate.
-- **No CI for now.** `--no-verify` bypasses the hook, so the PR's Gate line is the proof. CI test jobs come with the Release Engineer's GameCI build pipeline.
+- **No CI on PRs.** `--no-verify` bypasses the hook, so the PR's Gate line is the proof. The PrePush suite also runs in GitHub Actions, but only as the first job of the manual Android build (`.github/workflows/android-play.yml`, #56), never on push or PR.
 
 Owners: the Release Engineer owns `tools/githooks/` and `.gitattributes`. The Technical Director owns the Test Framework package and the `Bubbling.Tests.EditMode` assembly. The QA Engineer owns the health of the `PrePush` suite.
 
