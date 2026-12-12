@@ -11,6 +11,7 @@ Decided in the grilling session for issue #14. The Technical Director owns this 
 | Input | Input System package with EnhancedTouch; old Input Manager off | 0004 |
 | Gameplay | Our own fixed-tick Simulation in pure C#; no PhysX for gameplay | 0002 |
 | Level data | One `LevelDefinition` ScriptableObject per Level; Relief as analytic features | 0005 |
+| Data assets | Gameplay data asset types (`LevelDefinition`, `BubbleKind`) live in the Simulation assembly | 0007 |
 | Packages | Unity first-party plus Unity IAP; anything else needs an ADR | 0006 |
 | Starting point | Legacy prototype tagged `legacy-prototype` and removed | 0001 |
 
@@ -27,6 +28,7 @@ Assets/
   Levels/
     Grass/          Grass1.unity + Grass1.asset (LevelDefinition), ...
     ...
+    Test/           dev test Levels (WalkTest.unity + WalkTest.asset), placeholder materials; never in the build list
   Scenes/           Boot.unity, PlanetMap.unity
   Settings/
     Rendering/      MobileForward.asset (URP asset) + MobileForward_Renderer.asset
@@ -36,7 +38,7 @@ Assets/
 
 | Assembly | Holds | May reference |
 |---|---|---|
-| `Bubbling.Simulation` | Rules, `SphereMath`, Bubble/Rope/player/Hazard state, the tick, Bubble kinds' behavior hooks, Level validator logic | `UnityEngine` math types only (no `MonoBehaviour`, `GameObject`, `Time`, PhysX) |
+| `Bubbling.Simulation` | Rules, `SphereMath`, Bubble/Rope/player/Hazard state, the tick and `TickAccumulator`, Bubble kinds' behavior hooks, Level validator logic, and the gameplay data asset types (`LevelDefinition`, `BubbleKind`) | `UnityEngine` math types, plus `ScriptableObject` for data-only assets (ADR 0007). No `MonoBehaviour`, `GameObject`, `Time`, `UnityEngine.Random`, PhysX |
 | `Bubbling.Platform` | `SceneLoader`, save, IAP, parental gate logic, platform queries | Simulation (for data types) |
 | `Bubbling.Game` | Boot and scene entry components, views, input, camera, HUD, Planet map, audio playback, the `Strings` table, dev overlay | Simulation, Platform |
 | `Bubbling.Editor` | Relief mesh baking, Level tools, validator menu | All of the above |
@@ -48,8 +50,8 @@ Namespaces match folders under `Bubbling.*` (e.g. `Bubbling.Simulation.Bubbles`)
 
 ## The Simulation
 
-- Plain C# objects. One `LevelSimulation` instance per Level attempt, built from a `LevelDefinition`.
-- Steps at a fixed **60 Hz**. The Game layer runs an accumulator and calls `Step(input)` zero or more times per frame; views interpolate between the previous and current state. Pause stops stepping.
+- Plain C# objects. One `LevelSimulation` instance per Level attempt, built from a `LevelDefinition`. The `LevelDefinition` type itself sits in Simulation (`Bubbling.Simulation.Levels`) so EditMode tests and the Level validator load the assets without the Game assembly (ADR 0005, ADR 0007); the Simulation reads it only while building, never during play.
+- Steps at a fixed **60 Hz** (`SimulationClock`). The accumulator that turns frame time into whole ticks is `TickAccumulator`, a plain class in Simulation so the PrePush suite tests it; it runs at most 5 ticks per frame and drops the rest of a longer hitch, and gives the interpolation alpha. The Game layer owns and runs the instance: `LevelEntry` feeds it the frame's time and calls `Step(input)` as many times as it says. Views interpolate between the previous and current state by its alpha. Pause stops stepping and builds up no time, so there is no catch-up on resume.
 - Input arrives as a small struct per tick (move vector, fire pressed). The Simulation never reads devices, clocks or scenes.
 - Output is state the views read (positions, sizes, Lives, Bubbles remaining, elapsed ticks) plus events (Bubble popped, split, player hit, Level cleared) for VFX, audio and HUD.
 - Repeatable on the same device for the same input; no cross-device determinism.
@@ -71,13 +73,14 @@ Simple shape tests inside the Simulation: Rope (a segment along the Aim angle) a
 
 New Environments add data plus small classes, never a central switch.
 
-- **Bubble kind:** a `BubbleKind` asset with the tuning (apex per size, speed, split count, material and VFX references), plus an optional behavior class in Simulation implementing hooks such as `OnTick`, `OnLand`, `OnPopped` and `OnSplit` (Clay rolling, Droplet splitting into 3, Ember growing). The Level 1 baseline Bubble is a kind with no behavior class.
+- **Bubble kind:** a `BubbleKind` asset in Simulation with the tuning (apex per size, speed, split count), a Game-side asset keyed by it with the material and VFX references (ADR 0007), plus an optional behavior class in Simulation implementing hooks such as `OnTick`, `OnLand`, `OnPopped` and `OnSplit` (Clay rolling, Droplet splitting into 3, Ember growing). The Level 1 baseline Bubble is a kind with no behavior class.
 - **Hazard:** a zone shape (on the sphere) plus an effect hook (push, slow, block, redirect). Hazards never touch Lives.
 - **Loadout item:** a modifier the Simulation applies to the player or Weapon (speed, slope penalty, Rope range). The Weapon owns Rope range.
 
 ## Levels
 
 - Every Level is its own scene with its own Planet (#12), paired with one `LevelDefinition` in the same folder.
+- Dev test Levels (walk tests, feature sandboxes) go in `Assets/Levels/Test/`, paired the same way. They are never in the build list, and the Level validator skips them for content rules (Bubbles, winnable Loadout) but still checks the scene and asset are paired.
 - The scene holds art only, plus one `LevelEntry` component referencing its `LevelDefinition`.
 - Relief: a list of features in the `LevelDefinition` (hill, ridge along an arc, valley, crater), each with position, size, height and a `blocking` flag. An Editor tool bakes the Planet mesh from them; the Environment kit gives blocking features a distinct look.
 - **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, a Loadout that allows a win, and that each scene and asset are paired.

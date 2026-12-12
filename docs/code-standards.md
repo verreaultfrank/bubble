@@ -21,6 +21,7 @@ Microsoft C# conventions with Unity adjustments, enforced by `.editorconfig` at 
 
 - Gameplay state lives only in `Bubbling.Simulation` (ADR 0002). MonoBehaviours read state and pass input in; they never change gameplay state.
 - `Bubbling.Simulation` uses no `MonoBehaviour`, `GameObject`, `Time`, `Random` from `UnityEngine`, PhysX or device input. Randomness, if needed, comes from a seeded generator passed in.
+- Gameplay data asset types (`LevelDefinition`, `BubbleKind`) are `ScriptableObject`s in Simulation and hold data only: private serialized fields, read-only properties, no Unity callbacks, no scene or art references (ADR 0007).
 - Assembly references point one way: Game → Platform → Simulation.
 - No singletons besides the Boot services; dependencies are passed explicitly. No `FindObjectOfType`, `GameObject.Find` or `SendMessage`.
 - Gameplay data comes from `LevelDefinition` and `BubbleKind` assets, not hard-coded numbers in code or scenes.
