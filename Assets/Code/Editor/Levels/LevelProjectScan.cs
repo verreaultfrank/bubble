@@ -36,11 +36,8 @@ namespace Bubbling.Editor.Levels
         public static List<LevelSceneEntry> FindLevelScenes(IReadOnlyList<LevelDefinitionEntry> definitions)
         {
             var scenes = new List<LevelSceneEntry>();
-            string levelFolder = LevelValidator.LevelFolder.TrimEnd('/');
-            foreach (string guid in AssetDatabase.FindAssets("t:Scene", new[] { levelFolder }))
+            foreach (string path in FindLevelScenePaths())
             {
-                string path = AssetDatabase.GUIDToAssetPath(guid);
-
                 // Scenes are text-serialized, so a LevelEntry's reference to its LevelDefinition is the asset's GUID in the file.
                 string text = File.ReadAllText(path);
                 var referenced = new List<string>();
@@ -56,6 +53,20 @@ namespace Bubbling.Editor.Levels
             }
 
             return scenes;
+        }
+
+        /// <summary>The path of every scene under Assets/Levels/, in ordinal order.</summary>
+        public static List<string> FindLevelScenePaths()
+        {
+            var paths = new List<string>();
+            string levelFolder = LevelValidator.LevelFolder.TrimEnd('/');
+            foreach (string guid in AssetDatabase.FindAssets("t:Scene", new[] { levelFolder }))
+            {
+                paths.Add(AssetDatabase.GUIDToAssetPath(guid));
+            }
+
+            paths.Sort(string.CompareOrdinal);
+            return paths;
         }
     }
 }
