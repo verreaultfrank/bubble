@@ -131,7 +131,7 @@ How a role other than the Producer or Game Designer handles a large decision out
 The game's rules running as plain C# code at a fixed 60 Hz tick, separate from Unity scenes and physics. It holds all gameplay state; scene objects only display it and pass input in. Details: `docs/architecture.md`, ADR 0002.
 
 **Tick input**:
-The player's input for one Simulation tick (`TickInput`): the move as a world-space direction whose length, 0 to 1, sets the walking speed. The Game layer builds it from the Move stick and the Leash camera; the Simulation never reads devices.
+The player's input for one Simulation tick (`TickInput`): the move as a world-space direction whose length, 0 to 1, sets the walking speed, and whether the Fire button was pressed. The Game layer builds it from the Move stick, the Fire button and the Leash camera; the Simulation never reads devices.
 
 **Tangent frame**:
 An object's up, forward and right on the Planet (`TangentFrame`). Up points away from the Planet's centre; travel along the surface rotates the whole frame along a great circle, so the facing is carried with it.
@@ -141,6 +141,9 @@ A change of walking direction of more than 20° in one tick. Turning is always i
 
 **Move stick**:
 The floating stick for walking: a touch (or mouse drag) that starts on the left half of the screen, measured from where it started. Up on the stick walks toward the top of the screen.
+
+**Fire button**:
+A touch (or mouse click) that starts on the right half of the screen; it fires the Rope. A press while a Rope is out does nothing, as there is one Rope at a time.
 
 **LevelDefinition**:
 The data asset holding one Level's gameplay: Planet radius step, Relief features, Bubble spawns, Hazards, Par time and Loadout rules. Paired with the Level's scene, which holds only art (ADR 0005).
