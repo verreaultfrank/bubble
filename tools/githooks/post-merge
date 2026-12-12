@@ -1,0 +1,4 @@
+#!/bin/sh
+# Git LFS hook, kept here because core.hooksPath=tools/githooks replaces .git/hooks (see pre-push).
+command -v git-lfs >/dev/null 2>&1 || { echo >&2 "This repository uses Git LFS but git-lfs was not found on your PATH. Install it and run 'git lfs install'."; exit 2; }
+git lfs post-merge "$@"

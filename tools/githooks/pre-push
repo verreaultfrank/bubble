@@ -1,0 +1,221 @@
+#!/bin/sh
+# Bubbling Bubble: the Gate (docs/agents/workflow.md, "The Gate").
+# Turn it on once per clone:  git config core.hooksPath tools/githooks
+#
+# 1. Hands the push to Git LFS (core.hooksPath replaces .git/hooks, where `git lfs install` put its hook).
+# 2. Skips Unity when every changed file is under docs/, .github/ or .claude/, or is a *.md file.
+# 3. Otherwise runs the EditMode PrePush tests in Unity batchmode (no -quit), parses the NUnit XML,
+#    and fails on a compile error, a failing test or a missing XML.
+# 4. Prints one summary line starting with "Gate:" for the PR's Gate section.
+#
+# Env overrides: UNITY_PATH (path to the Unity executable), GATE_REMOTE_BASE (ref to diff new branches against).
+# Never bypass it with --no-verify.
+
+LC_ALL=C; export LC_ALL
+
+remote_name="${1:-origin}"
+remote_url="${2:-}"
+
+say() { printf '%s\n' "$*" >&2; }
+summary() { printf '%s\n' "$*"; }
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+# Read the refs Git is about to push (one line per ref on stdin).
+refs=$(cat)
+
+# --- 1. Git LFS ---------------------------------------------------------------
+if command -v git-lfs >/dev/null 2>&1; then
+    printf '%s\n' "$refs" | git lfs pre-push "$remote_name" "$remote_url" || {
+        say "Gate: FAIL, git lfs pre-push failed"
+        exit 1
+    }
+elif [ -f .gitattributes ] && grep -q 'filter=lfs' .gitattributes; then
+    say "This repository uses Git LFS but git-lfs was not found on your PATH. Install it, run 'git lfs install', and push again."
+    exit 2
+fi
+
+# --- 2. Changed files and the docs-only skip ---------------------------------
+is_zero() { case "$1" in *[!0]*) return 1 ;; *) return 0 ;; esac; }
+
+default_base() {
+    if [ -n "${GATE_REMOTE_BASE:-}" ]; then echo "$GATE_REMOTE_BASE"; return; fi
+    head_ref=$(git symbolic-ref -q "refs/remotes/$remote_name/HEAD" 2>/dev/null)
+    if [ -n "$head_ref" ]; then echo "$head_ref"; return; fi
+    for b in "refs/remotes/$remote_name/master" "refs/remotes/$remote_name/main" refs/remotes/origin/master; do
+        git rev-parse -q --verify "$b" >/dev/null && { echo "$b"; return; }
+    done
+}
+
+changed_list=$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/gate-changed.$$")
+: > "$changed_list"
+trap 'rm -f "$changed_list"' EXIT
+unknown_range=0
+pushed_refs=0
+
+old_ifs=$IFS
+IFS='
+'
+for line in $refs; do
+    IFS=$old_ifs
+    set -- $line
+    local_ref=$1 local_sha=$2 remote_ref=$3 remote_sha=$4
+    [ -n "$local_sha" ] || continue
+    is_zero "$local_sha" && continue        # deleting a remote ref: nothing to test
+    pushed_refs=$((pushed_refs + 1))
+
+    base=""
+    if ! is_zero "$remote_sha" && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+        base=$remote_sha                     # updating an existing ref
+    else
+        ref=$(default_base)                  # new branch (or remote tip unknown locally)
+        [ -n "$ref" ] && base=$(git merge-base "$local_sha" "$ref" 2>/dev/null)
+    fi
+
+    if [ -z "$base" ]; then
+        unknown_range=1
+    else
+        git diff --name-only "$base" "$local_sha" >> "$changed_list" || unknown_range=1
+    fi
+done
+IFS=$old_ifs
+
+if [ "$pushed_refs" -eq 0 ]; then
+    summary "Gate: skipped: nothing to test (only ref deletions)"
+    exit 0
+fi
+
+if [ "$unknown_range" -eq 0 ]; then
+    needs_unity=0
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        case "$f" in
+            docs/*|.github/*|.claude/*|*.md) ;;
+            *) needs_unity=1; break ;;
+        esac
+    done < "$changed_list"
+    if [ "$needs_unity" -eq 0 ]; then
+        if [ -s "$changed_list" ]; then
+            summary "Gate: skipped: docs-only"
+        else
+            summary "Gate: skipped: no changed files"
+        fi
+        exit 0
+    fi
+fi
+
+# --- 3. Find Unity ------------------------------------------------------------
+version=$(sed -n 's/^m_EditorVersion: *//p' ProjectSettings/ProjectVersion.txt 2>/dev/null | tr -d '\r')
+[ -n "$version" ] || version=6000.3.30f1
+
+os=$(uname -s 2>/dev/null)
+case "$os" in
+    MINGW*|MSYS*|CYGWIN*) windows=1 ;;
+    *) windows=0 ;;
+esac
+
+unity="${UNITY_PATH:-}"
+if [ -z "$unity" ]; then
+    case "$os" in
+        MINGW*|MSYS*|CYGWIN*) unity="C:/Program Files/Unity/Hub/Editor/$version/Editor/Unity.exe" ;;
+        Darwin) unity="/Applications/Unity/Hub/Editor/$version/Unity.app/Contents/MacOS/Unity" ;;
+        *) unity="$HOME/Unity/Hub/Editor/$version/Editor/Unity" ;;
+    esac
+fi
+if [ ! -f "$unity" ]; then
+    summary "Gate: FAIL, Unity $version not found at '$unity' (set UNITY_PATH)"
+    exit 1
+fi
+
+# --- 4. Fail fast when the Editor has the project open ------------------------
+editor_open() {
+    lock="Temp/UnityLockfile"
+    if [ "$windows" -eq 1 ]; then
+        # The Editor holds Temp/UnityLockfile open without sharing; a stale one can be opened.
+        [ -e "$lock" ] && ! ( : >> "$lock" ) 2>/dev/null && return 0
+        return 1
+    fi
+    # macOS/Linux: the lock is advisory, so look for a Unity process with this project path.
+    ps -ax -o command= 2>/dev/null | grep -i '[U]nity' | grep -i -e "-projectpath" | grep -F -q "$root" && return 0
+    return 1
+}
+if editor_open; then
+    summary "Gate: FAIL, the Unity Editor has this project open: close Unity and push again"
+    exit 1
+fi
+
+# --- 5. Run the PrePush tests -------------------------------------------------
+mkdir -p Logs
+xml="$root/Logs/prepush-results.xml"   # Logs/, not Temp/: Unity clears Temp/ when it exits
+log="$root/Logs/prepush.log"
+out="$root/Logs/prepush-console.log"   # Unity's console output; fatal startup errors only show here
+rm -f "$xml" "$log" "$out"
+
+say "Gate: running Unity $version EditMode PrePush tests (log: Logs/prepush.log)..."
+start=$(date +%s)
+"$unity" -batchmode -nographics -projectPath "$root" \
+    -runTests -testPlatform EditMode -testCategory PrePush \
+    -testResults "$xml" -logFile "$log" < /dev/null > "$out" 2>&1
+code=$?
+secs=$(( $(date +%s) - start ))
+
+if [ ! -s "$xml" ]; then
+    logtext=""
+    logtext=$(cat "$log" "$out" 2>/dev/null | tr -d '\r')
+    case "$logtext" in
+        *"another Unity instance is running"*|*"Multiple Unity instances cannot open the same project"*)
+            summary "Gate: FAIL, the Unity Editor has this project open: close Unity and push again"
+            exit 1 ;;
+    esac
+    if editor_open; then
+        summary "Gate: FAIL, the Unity Editor has this project open: close Unity and push again"
+        exit 1
+    fi
+    case "$logtext" in
+        *"error CS"[0-9]*|*"Scripts have compiler errors"*) compile_error=1 ;;
+        *) compile_error=0 ;;
+    esac
+    if [ "$compile_error" -eq 1 ]; then
+        printf '%s\n' "$logtext" | grep -e "error CS[0-9]" | sort -u | head -n 10 >&2
+        summary "Gate: FAIL, compile errors, no test results (Unity exit $code), ${secs}s, see Logs/prepush.log"
+    else
+        summary "Gate: FAIL, no test results XML (Unity exit $code), ${secs}s, see Logs/prepush.log"
+    fi
+    exit 1
+fi
+
+# NUnit 3: <test-run ... result="Passed" total="1" passed="1" failed="0" ... skipped="0" ...>
+run=$(tr -d '\r' < "$xml" | tr '\n' ' ' | sed -n 's/.*\(<test-run [^>]*>\).*/\1/p')
+attr() { printf '%s' "$run" | sed -n "s/.* $1=\"\([^\"]*\)\".*/\1/p"; }
+result=$(attr result); total=$(attr total); passed=$(attr passed); failed=$(attr failed); skipped=$(attr skipped)
+: "${total:=0}" "${passed:=0}" "${failed:=0}" "${skipped:=0}"
+
+if [ -z "$run" ] || [ -z "$result" ]; then
+    summary "Gate: FAIL, unreadable test results XML (Unity exit $code), ${secs}s, see Logs/prepush-results.xml"
+    exit 1
+fi
+
+counts="$total tests ($passed passed, $failed failed, $skipped skipped)"
+case "$result" in
+    Passed*) ok=1 ;;
+    *) ok=0 ;;
+esac
+[ "$failed" -eq 0 ] 2>/dev/null || ok=0
+[ "$total" -gt 0 ] 2>/dev/null || ok=0
+[ "$code" -eq 0 ] || ok=0
+
+if [ "$ok" -eq 1 ]; then
+    summary "Gate: PASS, $counts, ${secs}s"
+    exit 0
+fi
+
+# Name the failing tests.
+tr -d '\r' < "$xml" | grep -o '<test-case [^>]*result="Failed"[^>]*>' \
+    | sed -n 's/.* fullname="\([^"]*\)".*/  failed: \1/p' | head -n 20 >&2
+if [ "$total" -eq 0 ] 2>/dev/null; then
+    summary "Gate: FAIL, no PrePush tests ran (result $result, Unity exit $code), ${secs}s, see Logs/prepush.log"
+else
+    summary "Gate: FAIL, $counts, result $result, Unity exit $code, ${secs}s, see Logs/prepush-results.xml"
+fi
+exit 1
