@@ -37,8 +37,8 @@ namespace Bubbling.Game.Cameras
         private void Place(float planetRadius, Vector3 screenUpHint)
         {
             // Carrying the previous screen-up keeps the view from spinning as the camera moves.
-            TangentFrame frame = TangentFrame.Create(_anchor, screenUpHint);
-            Quaternion rotation = Quaternion.LookRotation(-frame.Up, frame.Forward);
+            var frame = TangentFrame.Create(_anchor, screenUpHint);
+            var rotation = Quaternion.LookRotation(-frame.Up, frame.Forward);
             transform.SetPositionAndRotation(frame.Up * (planetRadius * _heightInRadii + _extraHeight), rotation);
             if (_sun != null)
             {

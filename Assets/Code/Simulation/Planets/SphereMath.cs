@@ -53,7 +53,7 @@ namespace Bubbling.Simulation.Planets
                 return Quaternion.identity;
             }
 
-            Vector3 axis = Vector3.Cross(up, tangent / distance);
+            var axis = Vector3.Cross(up, tangent / distance);
             return Quaternion.AngleAxis(distance / planetRadius * Mathf.Rad2Deg, axis);
         }
 

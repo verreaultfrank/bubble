@@ -73,7 +73,7 @@ namespace Bubbling.Tests.EditMode
         [Category("PrePush")]
         public void TangentFrame_IsOrthonormal_FromAnUnnormalizedUpAndAHintOffTheTangentPlane()
         {
-            TangentFrame frame = TangentFrame.Create(new Vector3(0f, 2f, 0f), new Vector3(0f, 3f, 1f));
+            var frame = TangentFrame.Create(new Vector3(0f, 2f, 0f), new Vector3(0f, 3f, 1f));
 
             AssertClose(frame.Up, Vector3.up);
             AssertClose(frame.Forward, Vector3.forward);
@@ -84,7 +84,7 @@ namespace Bubbling.Tests.EditMode
         [Category("PrePush")]
         public void TangentFrame_StillHasAForward_WhenTheHintIsAlongUp()
         {
-            TangentFrame frame = TangentFrame.Create(Vector3.up, Vector3.up);
+            var frame = TangentFrame.Create(Vector3.up, Vector3.up);
 
             AssertOrthonormal(frame);
         }
@@ -93,7 +93,7 @@ namespace Bubbling.Tests.EditMode
         [Category("PrePush")]
         public void Travel_QuarterOfTheCircumferenceForward_ReachesTheHorizon()
         {
-            TangentFrame start = TangentFrame.Create(Vector3.up, Vector3.forward);
+            var start = TangentFrame.Create(Vector3.up, Vector3.forward);
             float quarter = Mathf.PI * Radius / 2f;
 
             TangentFrame end = SphereMath.Travel(start, Vector3.forward * quarter, Radius);
@@ -107,7 +107,7 @@ namespace Bubbling.Tests.EditMode
         [Category("PrePush")]
         public void Travel_Sideways_KeepsTheFacing()
         {
-            TangentFrame start = TangentFrame.Create(Vector3.up, Vector3.forward);
+            var start = TangentFrame.Create(Vector3.up, Vector3.forward);
             float quarter = Mathf.PI * Radius / 2f;
 
             TangentFrame end = SphereMath.Travel(start, Vector3.right * quarter, Radius);
@@ -120,7 +120,7 @@ namespace Bubbling.Tests.EditMode
         [Category("PrePush")]
         public void Travel_WithNoDisplacement_LeavesTheFrameUnchanged()
         {
-            TangentFrame start = TangentFrame.Create(Vector3.up, Vector3.forward);
+            var start = TangentFrame.Create(Vector3.up, Vector3.forward);
 
             TangentFrame end = SphereMath.Travel(start, Vector3.zero, Radius);
 
@@ -132,7 +132,7 @@ namespace Bubbling.Tests.EditMode
         [Category("PrePush")]
         public void Travel_IgnoresTheRadialPartOfTheDisplacement()
         {
-            TangentFrame start = TangentFrame.Create(Vector3.up, Vector3.forward);
+            var start = TangentFrame.Create(Vector3.up, Vector3.forward);
 
             TangentFrame end = SphereMath.Travel(start, new Vector3(0f, 7f, 0f), Radius);
 
@@ -143,12 +143,12 @@ namespace Bubbling.Tests.EditMode
         [Category("PrePush")]
         public void Travel_InManySmallSteps_FollowsOneGreatCircle_AndComesBackToTheStart()
         {
-            TangentFrame frame = TangentFrame.Create(Vector3.up, new Vector3(1f, 0f, 1f));
+            var frame = TangentFrame.Create(Vector3.up, new Vector3(1f, 0f, 1f));
             Vector3 circleNormal = frame.Right;
-            const int steps = 1000;
-            float stepLength = 2f * Mathf.PI * Radius / steps;
+            const int Steps = 1000;
+            float stepLength = 2f * Mathf.PI * Radius / Steps;
 
-            for (int i = 0; i < steps; i++)
+            for (int i = 0; i < Steps; i++)
             {
                 frame = SphereMath.Travel(frame, frame.Forward * stepLength, Radius);
                 Assert.That(Vector3.Dot(frame.Up, circleNormal), Is.EqualTo(0f).Within(1e-3f), $"left the great circle at step {i}");
@@ -162,7 +162,7 @@ namespace Bubbling.Tests.EditMode
         [Category("PrePush")]
         public void Travel_MovesByArcLengthOverRadius()
         {
-            TangentFrame start = TangentFrame.Create(Vector3.up, Vector3.forward);
+            var start = TangentFrame.Create(Vector3.up, Vector3.forward);
 
             TangentFrame end = SphereMath.Travel(start, Vector3.forward * 1f, Radius);
 
@@ -175,7 +175,7 @@ namespace Bubbling.Tests.EditMode
         [Category("PrePush")]
         public void Interpolate_PlacesTheFrameThatFarAlongTheArcBetweenTwoTicks(float t, float expectedArc)
         {
-            TangentFrame from = TangentFrame.Create(Vector3.up, Vector3.forward);
+            var from = TangentFrame.Create(Vector3.up, Vector3.forward);
             TangentFrame to = SphereMath.Travel(from, Vector3.forward * (10f * Mathf.Deg2Rad * Radius), Radius);
 
             TangentFrame between = SphereMath.Interpolate(from, to, t);
