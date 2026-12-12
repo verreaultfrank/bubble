@@ -20,7 +20,7 @@ The spherical world a level is played on. The player walks on its surface; gravi
 A themed set of levels with its own Planet look and rules: Grass, Earth, Wind, Water, Fire, then a final Environment mixing them all.
 
 **Level**:
-One handcrafted bubble-clearing challenge on a Planet, belonging to one Environment.
+One handcrafted bubble-clearing challenge on a Planet, belonging to one Environment. Numbered 1 to 6 within its Environment; its Environment and number are its `LevelId`, which sets the linear unlock order and keys its saved progress.
 
 **Aim angle**:
 The fixed direction the Rope fires in: almost straight up, about 80° above the horizon, leaning toward the player's facing. The player cannot adjust it; the right thumb only fires (decided in prototype #9, replacing the continuous aim from #10).
@@ -169,6 +169,9 @@ A family of Bubble behavior (baseline, Clay, Soap, Droplet, Ice Droplet, Ember, 
 
 **Cooled Ember**:
 The Bubble kind an Ember splits into: it looks dark and unlit and behaves like a baseline Bubble, never growing, so an Ember's split chain stays finite.
+
+**Progress**:
+What the save file keeps of the campaign: each cleared Level's best Stars. A Level is unlocked once the Level before it is cleared (Grass 1 always is), a worse replay never lowers its Stars, and the Star total is the sum of the best Stars (`ProgressService`).
 
 **Boot scene**:
 The first scene loaded, which stays loaded and holds the shared services (save, progress, purchases, audio, scene loading). The Planet map and Level scenes load on top of it.
