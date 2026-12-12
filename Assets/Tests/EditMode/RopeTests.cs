@@ -135,18 +135,29 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
-        public void Rope_ReachesAGiantAtApex_AndPopsIt()
+        public void Rope_ReachesAGiantAtApex_AndPopsIt_IntoTwoLarge()
         {
             LevelDefinition definition = LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium, OnTheAimLine(BubbleSize.Giant));
             var simulation = new LevelSimulation(definition);
+            int popped = 0;
+            int split = 0;
 
             simulation.Step(_fire);
             while (simulation.Rope.IsActive)
             {
                 simulation.Step(default);
+                for (int i = 0; i < simulation.Events.Count; i++)
+                {
+                    popped += simulation.Events[i].Type == LevelEventType.BubblePopped ? 1 : 0;
+                    split += simulation.Events[i].Type == LevelEventType.BubbleSplit ? 1 : 0;
+                }
             }
 
-            Assert.That(simulation.Bubbles.Count, Is.EqualTo(0));
+            Assert.That(popped, Is.EqualTo(1));
+            Assert.That(split, Is.EqualTo(1));
+            Assert.That(simulation.BubblesRemaining, Is.EqualTo(2));
+            Assert.That(simulation.Bubbles[0].Size, Is.EqualTo(BubbleSize.Large));
+            Assert.That(simulation.Bubbles[1].Size, Is.EqualTo(BubbleSize.Large));
             Object.DestroyImmediate(definition);
         }
 

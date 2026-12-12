@@ -11,10 +11,14 @@ namespace Bubbling.Simulation
     /// <summary>One Level attempt's gameplay, built from a LevelDefinition and stepped at 60 Hz: the player, the Bubbles and the Rope.</summary>
     public sealed class LevelSimulation
     {
+        // A tick pops at most one Bubble: popped, split and Level cleared.
+        private const int EventCapacity = 4;
+
         private readonly PlayerTuning _playerTuning;
         private readonly RopeTuning _ropeTuning;
         private readonly List<BubbleState> _bubbles;
         private readonly List<BubbleState> _previousBubbles;
+        private readonly List<LevelEvent> _events = new List<LevelEvent>(EventCapacity);
 
         /// <summary>Builds a Level attempt with the default player tuning and the default Weapon.</summary>
         public LevelSimulation(LevelDefinition definition)
@@ -69,6 +73,15 @@ namespace Bubbling.Simulation
         /// <summary>The most Bubbles this attempt can ever have at once, counting splits; views pool this many.</summary>
         public int MaxBubbles { get; }
 
+        /// <summary>How many Bubbles are on the Planet now, for the HUD's remaining-Bubbles counter.</summary>
+        public int BubblesRemaining => _bubbles.Count;
+
+        /// <summary>True once the last Bubble has been popped.</summary>
+        public bool IsCleared { get; private set; }
+
+        /// <summary>What happened during the latest tick, oldest first; cleared when the next tick starts.</summary>
+        public IReadOnlyList<LevelEvent> Events => _events;
+
         /// <summary>The Rope after the latest tick; inactive when no Rope is out.</summary>
         public RopeState Rope { get; private set; }
 
@@ -81,6 +94,7 @@ namespace Bubbling.Simulation
         /// <summary>Advances the attempt by one 60 Hz tick.</summary>
         public void Step(in TickInput input)
         {
+            _events.Clear();
             PreviousPlayer = Player;
             Player = PlayerMotion.Step(Player, input.Move, _playerTuning, PlanetRadius);
 
@@ -111,7 +125,7 @@ namespace Bubbling.Simulation
             int touched = RopeMotion.FirstTouched(Rope, _bubbles, PlanetRadius);
             if (touched >= 0)
             {
-                Pop(touched);
+                PopBubble(touched);
                 Rope = RopeState.None;
             }
             else if (RopeMotion.AtMaxLength(Rope, _ropeTuning))
@@ -120,11 +134,35 @@ namespace Bubbling.Simulation
             }
         }
 
-        // A popped Bubble is gone at once; splitting comes with #38.
-        private void Pop(int index)
+        /// <summary>
+        /// Pops the Bubble at <paramref name="index"/> as the Rope does: it splits, or vanishes if it is the smallest, and the events
+        /// are added to this tick's. The Rope calls it; so do tests and the dev overlay's pop-all.
+        /// </summary>
+        public void PopBubble(int index)
         {
+            BubbleState popped = _bubbles[index];
+            Vector3 position = popped.Centre(PlanetRadius);
+            _events.Add(new LevelEvent(LevelEventType.BubblePopped, popped.Size, position));
+
+            if (popped.Size > BubbleSize.Small)
+            {
+                // A new child has no earlier state: its previous state is itself, so views never draw it sliding in from elsewhere.
+                BubbleMotion.Split(popped, out BubbleState ahead, out BubbleState behind);
+                _bubbles[index] = ahead;
+                _previousBubbles[index] = ahead;
+                _bubbles.Add(behind);
+                _previousBubbles.Add(behind);
+                _events.Add(new LevelEvent(LevelEventType.BubbleSplit, popped.Size, position));
+                return;
+            }
+
             _bubbles.RemoveAt(index);
             _previousBubbles.RemoveAt(index);
+            if (_bubbles.Count == 0)
+            {
+                IsCleared = true;
+                _events.Add(new LevelEvent(LevelEventType.LevelCleared, popped.Size, position));
+            }
         }
 
         // The asset is read only here; Bubbles of one kind share one copy of its tuning.

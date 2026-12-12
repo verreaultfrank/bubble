@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Bubbling.Simulation.Bubbles
 {
-    /// <summary>Baseline Bubble motion: spawn at apex, travel along a great circle and bounce to a fixed apex (docs/design/bubbles.md, 1.2 to 1.4).</summary>
+    /// <summary>Baseline Bubble motion: spawn at apex, travel along a great circle and bounce to a fixed apex (docs/design/bubbles.md, 1.2 to 1.5).</summary>
     public static class BubbleMotion
     {
         /// <summary>A Bubble of a kind placed by a spawn, measured from the player start: at its apex, still vertically, already travelling.</summary>
@@ -18,6 +18,25 @@ namespace Bubbling.Simulation.Bubbles
             frame = frame.Facing(Quaternion.AngleAxis(spawn.HeadingDegrees, frame.Up) * frame.Forward);
 
             return new BubbleState(kind, spawn.Size, frame, kind.Apex(spawn.Size), 0f, BubbleSpeeds.For(spawn.SpeedStep));
+        }
+
+        /// <summary>The share of its own apex a split child rises above the split point before falling (docs/design/bubbles.md, 1.5).</summary>
+        public const float HopShare = 0.4f;
+
+        /// <summary>
+        /// The two children of a popped baseline Bubble of size 2 to 4: one size smaller, of the same kind, centred where the parent's
+        /// centre was, one travelling on along the parent's great circle and the other back the way it came, at the parent's speed,
+        /// both hopping up (docs/design/bubbles.md, 1.5).
+        /// </summary>
+        public static void Split(in BubbleState parent, out BubbleState ahead, out BubbleState behind)
+        {
+            var size = (BubbleSize)((int)parent.Size - 1);
+            float height = parent.Height + parent.Radius - BubbleRadii.For(size);
+            float gravity = parent.Kind.BounceGravity;
+            float hopSpeed = Mathf.Sqrt(2f * gravity * HopShare * parent.Kind.Apex(size));
+
+            ahead = new BubbleState(parent.Kind, size, parent.Frame, height, hopSpeed, parent.TravelSpeed);
+            behind = new BubbleState(parent.Kind, size, parent.Frame.Facing(-parent.Frame.Forward), height, hopSpeed, parent.TravelSpeed);
         }
 
         /// <summary>The Bubble one tick later on flat ground.</summary>

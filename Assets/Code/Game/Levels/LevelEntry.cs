@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using Bubbling.Game.Boot;
 using Bubbling.Game.Bubbles;
 using Bubbling.Game.Cameras;
+using Bubbling.Game.Hud;
 using Bubbling.Game.Input;
 using Bubbling.Game.Players;
 using Bubbling.Game.Weapons;
@@ -25,6 +27,8 @@ namespace Bubbling.Game.Levels
         [SerializeField] private FireButton _fireButton;
         [SerializeField] private BubblesView _bubbles;
         [SerializeField] private RopeView _rope;
+        [SerializeField] private BubbleCounter _bubbleCounter;
+        [SerializeField] private LevelClearedScreen _levelCleared;
 
         private readonly TickAccumulator _accumulator = new TickAccumulator();
         private LevelSimulation _simulation;
@@ -49,6 +53,9 @@ namespace Bubbling.Game.Levels
             _bubbles.Prepare(_simulation.MaxBubbles);
             _bubbles.Show(_simulation, 1f);
             _rope.Show(_simulation.PreviousRope, _simulation.Rope, 1f);
+            _bubbleCounter.Prepare(_simulation.MaxBubbles);
+            _bubbleCounter.Show(_simulation.BubblesRemaining);
+            _levelCleared.Prepare();
         }
 
         private void Update()
@@ -77,11 +84,16 @@ namespace Bubbling.Game.Levels
                 _firePending = true;
             }
 
-            int steps = _accumulator.Advance(Time.deltaTime);
+            // Once the Level is cleared the attempt is over: nothing steps, and the views hold their last state.
+            int steps = _simulation.IsCleared ? 0 : _accumulator.Advance(Time.deltaTime);
             for (int i = 0; i < steps; i++)
             {
                 _simulation.Step(new TickInput(move, _firePending));
                 _firePending = false;
+                if (React(_simulation.Events))
+                {
+                    break;
+                }
             }
 
             TangentFrame frame = SphereMath.Interpolate(_simulation.PreviousPlayer.Frame, _simulation.Player.Frame, _accumulator.Alpha);
@@ -89,6 +101,22 @@ namespace Bubbling.Game.Levels
             _camera.Follow(frame.Up, _simulation.PlanetRadius);
             _bubbles.Show(_simulation, _accumulator.Alpha);
             _rope.Show(_simulation.PreviousRope, _simulation.Rope, _accumulator.Alpha);
+            _bubbleCounter.Show(_simulation.BubblesRemaining);
+        }
+
+        // Reacts to a tick's events; true when the Level was cleared and stepping should stop.
+        private bool React(IReadOnlyList<LevelEvent> events)
+        {
+            for (int i = 0; i < events.Count; i++)
+            {
+                if (events[i].Type == LevelEventType.LevelCleared)
+                {
+                    _levelCleared.Show();
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void OnApplicationPause(bool pauseStatus)
