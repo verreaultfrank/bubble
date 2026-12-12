@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Bubbling.Editor.Levels;
+using Bubbling.Simulation;
 using Bubbling.Simulation.Bubbles;
 using Bubbling.Simulation.Levels;
 using Bubbling.Simulation.Players;
@@ -240,6 +241,71 @@ namespace Bubbling.Tests.EditMode
             LevelDefinition definition = LevelFixtures.WithFastRunTarget(Make(PlanetRadiusStep.Medium, Spawn(_baseline, BubbleSize.Giant, 90f, BubbleSpeedStep.Normal)), 0);
 
             AssertFailsOnly(Content(definition), LevelCheck.ParTime);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void StillPlayer_IsUntouchedFor8Seconds_ByABubbleCrossingFarFromTheStart()
+        {
+            // Heading across the start's bearing at 90° of arc, the Giant's great circle stays 90° from the player.
+            LevelDefinition definition = Make(PlanetRadiusStep.Medium, Spawn(_baseline, BubbleSize.Giant, 90f, BubbleSpeedStep.Normal));
+
+            var failures = new List<LevelValidationFailure>();
+            LevelValidator.CheckStillPlayer(definition, LevelPath, PlayerTuning.Default, RopeTuning.Default, failures);
+
+            Assert.That(failures, Is.Empty);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void BubbleThatLandsOnAStillPlayerWithin8Seconds_FailsStillPlayerUntouched_NamingTheBubbleAndTick()
+        {
+            // Spawn 1 is a legal 45° from the start but heads straight back over it: 15.7 m at 3.2 m/s, falling onto the player about 5 s in.
+            LevelDefinition definition = Make(
+                PlanetRadiusStep.Medium,
+                Spawn(_baseline, BubbleSize.Giant, 90f, BubbleSpeedStep.Normal),
+                new LevelFixtures.Spawn(_baseline, BubbleSize.Giant, 45f, 0f, 180f, BubbleSpeedStep.Normal));
+            int hitTick = FirstPlayerHitTick(definition);
+            Assert.That(hitTick, Is.InRange(1, LevelValidator.StillPlayerUntouchedTicks), "the Giant lands on the still player inside 8 s");
+
+            List<LevelValidationFailure> failures = Content(definition);
+
+            AssertFailsOnly(failures, LevelCheck.StillPlayerUntouched);
+            Assert.That(failures.Count, Is.EqualTo(1), "only the first touch is reported");
+            Assert.That(failures[0].Path, Is.EqualTo(LevelPath));
+            Assert.That(failures[0].Message, Does.StartWith("Bubble spawn 1 touches a player who never moves on tick " + hitTick + " "));
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void StillPlayerCheck_Steps480Ticks()
+        {
+            Assert.That(LevelValidator.StillPlayerUntouchedTicks, Is.EqualTo(480), "8 s at 60 Hz");
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void TestLevel_SkipsTheStillPlayerCheck()
+        {
+            LevelDefinition definition = Make(PlanetRadiusStep.Medium, new LevelFixtures.Spawn(_baseline, BubbleSize.Giant, 45f, 0f, 180f, BubbleSpeedStep.Normal));
+            var definitions = new[] { new LevelDefinitionEntry("Assets/Levels/Test/Sandbox.asset", "t1", definition) };
+
+            Assert.That(LevelValidator.ValidateProject(definitions, new[] { Scene("Assets/Levels/Test/Sandbox.unity", "t1") }), Is.Empty);
+        }
+
+        private static int FirstPlayerHitTick(LevelDefinition definition)
+        {
+            var simulation = new LevelSimulation(definition);
+            for (int tick = 1; tick <= 1200; tick++)
+            {
+                simulation.Step(default);
+                if (simulation.Lives < 3)
+                {
+                    return tick;
+                }
+            }
+
+            return -1;
         }
 
         private static void AssertFailsOnly(List<LevelValidationFailure> failures, LevelCheck check)

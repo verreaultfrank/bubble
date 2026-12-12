@@ -83,7 +83,7 @@ New Environments add data plus small classes, never a central switch.
 - Dev test Levels (walk tests, feature sandboxes) go in `Assets/Levels/Test/`, paired the same way. They are never in the build list, and the Level validator skips them for content rules (Bubbles, winnable Loadout) but still checks the scene and asset are paired.
 - The scene holds art only, plus one `LevelEntry` component referencing its `LevelDefinition`.
 - Relief: a list of features in the `LevelDefinition` (hill, ridge along an arc, valley, crater), each with position, size, height and a `blocking` flag. An Editor tool bakes the Planet mesh from them; the Environment kit gives blocking features a distinct look.
-- **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, a Loadout that allows a win, and that each scene and asset are paired.
+- **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, no Bubble touching a still player in the first 8 s, a Loadout that allows a win, and that each scene and asset are paired.
 
 ## Scene flow and services
 
