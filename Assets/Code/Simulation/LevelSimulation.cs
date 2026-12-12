@@ -38,6 +38,7 @@ namespace Bubbling.Simulation
             _playerTuning = playerTuning;
             _ropeTuning = ropeTuning;
             PlanetRadius = PlanetRadii.For(definition.PlanetRadiusStep);
+            ParTimeTicks = definition.ParTimeSeconds * SimulationClock.TicksPerSecond;
             Player = new PlayerState(TangentFrame.Create(Vector3.up, Vector3.forward), 0f);
             PreviousPlayer = Player;
 
@@ -100,13 +101,26 @@ namespace Bubbling.Simulation
         /// <summary>The Rope one tick earlier, for views to interpolate from.</summary>
         public RopeState PreviousRope { get; private set; }
 
-        /// <summary>Ticks stepped since the attempt started.</summary>
+        /// <summary>Ticks stepped since the attempt started, counting the tick being stepped.</summary>
         public int ElapsedTicks { get; private set; }
+
+        /// <summary>The Level's Par time in ticks. Only the Stars read it: it is never shown during play and never causes failure.</summary>
+        public int ParTimeTicks { get; }
+
+        /// <summary>The clear time: ElapsedTicks on the tick the last Bubble was popped; 0 until the Level is cleared.</summary>
+        public int ClearTicks { get; private set; }
+
+        /// <summary>Lives lost in this attempt.</summary>
+        public int LivesLost => LifeRules.StartingLives - Lives;
+
+        /// <summary>The attempt's Stars, for the end screen: 0 until the Level is cleared, then 1 to 3 (StarRules).</summary>
+        public int Stars => StarRules.StarsFor(IsCleared, LivesLost, ClearTicks, ParTimeTicks);
 
         /// <summary>Advances the attempt by one 60 Hz tick.</summary>
         public void Step(in TickInput input)
         {
             _events.Clear();
+            ElapsedTicks++;
             PreviousPlayer = Player;
             Player = PlayerMotion.Step(Player, input.Move, _playerTuning, PlanetRadius);
 
@@ -121,8 +135,6 @@ namespace Bubbling.Simulation
             {
                 StepRope(input.Fire);
             }
-
-            ElapsedTicks++;
         }
 
         // A touching Bubble costs one Life and starts the invulnerability, which runs out on time whatever still overlaps (CONTEXT.md, Life).
@@ -213,6 +225,7 @@ namespace Bubbling.Simulation
             if (_bubbles.Count == 0)
             {
                 IsCleared = true;
+                ClearTicks = ElapsedTicks;
                 _events.Add(new LevelEvent(LevelEventType.LevelCleared, popped.Size, position));
             }
         }

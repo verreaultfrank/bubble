@@ -233,6 +233,15 @@ namespace Bubbling.Tests.EditMode
             AssertFailsOnly(LevelValidator.ValidateProject(definitions, new LevelSceneEntry[0]), LevelCheck.SceneAssetPairing);
         }
 
+        [Test]
+        [Category("PrePush")]
+        public void Level_WithNoFastRunTarget_FailsParTime()
+        {
+            LevelDefinition definition = LevelFixtures.WithFastRunTarget(Make(PlanetRadiusStep.Medium, Spawn(_baseline, BubbleSize.Giant, 90f, BubbleSpeedStep.Normal)), 0);
+
+            AssertFailsOnly(Content(definition), LevelCheck.ParTime);
+        }
+
         private static void AssertFailsOnly(List<LevelValidationFailure> failures, LevelCheck check)
         {
             Assert.That(failures, Is.Not.Empty, "the " + check + " check fails");
@@ -285,9 +294,10 @@ namespace Bubbling.Tests.EditMode
             return new LevelFixtures.Spawn(kind, size, arcDegrees, 0f, 90f, speedStep);
         }
 
+        // A Grass 6 Fast-run target, so only the check under test fails.
         private LevelDefinition Make(PlanetRadiusStep step, params LevelFixtures.Spawn[] spawns)
         {
-            LevelDefinition definition = LevelFixtures.MakeDefinition(step, spawns);
+            LevelDefinition definition = LevelFixtures.WithFastRunTarget(LevelFixtures.MakeDefinition(step, spawns), 60);
             _created.Add(definition);
             return definition;
         }

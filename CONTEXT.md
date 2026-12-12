@@ -150,7 +150,7 @@ The floating stick for walking: a touch (or mouse drag) that starts on the left 
 A touch (or mouse click) that starts on the right half of the screen; it fires the Rope. A press while a Rope is out does nothing, as there is one Rope at a time.
 
 **LevelDefinition**:
-The data asset holding one Level's gameplay: Planet radius step, Relief features, Bubble spawns, Hazards, Par time and Loadout rules. Paired with the Level's scene, which holds only art (ADR 0005).
+The data asset holding one Level's gameplay: Planet radius step, Relief features, Bubble spawns, Hazards, Fast-run target (which sets the Par time) and Loadout rules. Paired with the Level's scene, which holds only art (ADR 0005).
 
 **Relief feature**:
 One authored piece of Relief in a LevelDefinition: hill, ridge, valley or crater, with a blocking flag. The Planet's height is the sum of its features.

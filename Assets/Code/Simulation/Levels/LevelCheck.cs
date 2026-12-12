@@ -14,5 +14,8 @@ namespace Bubbling.Simulation.Levels
 
         /// <summary>Each LevelDefinition and its Level scene are paired, in the same folder.</summary>
         SceneAssetPairing,
+
+        /// <summary>The Level has a Fast-run target, so it has a Par time and the third Star can be earned.</summary>
+        ParTime,
     }
 }
