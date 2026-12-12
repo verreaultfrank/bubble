@@ -9,7 +9,7 @@ namespace Bubbling.Simulation.Levels
 {
     /// <summary>
     /// The Level validator (docs/architecture.md, Levels): finite Bubbles counting splits, spawns clear of the player start,
-    /// a Loadout that allows a win, and each scene and LevelDefinition paired. The PrePush suite and the Editor menu run it.
+    /// a Loadout that allows a win, a Par time, and each scene and LevelDefinition paired. The PrePush suite and the Editor menu run it.
     /// </summary>
     public static class LevelValidator
     {
@@ -50,11 +50,16 @@ namespace Bubbling.Simulation.Levels
         }
 
         /// <summary>
-        /// Adds the content failures of one LevelDefinition: finite Bubbles, spawns clear of the player start, and a win with the
-        /// Loadout given as its Boots and Weapon tunings.
+        /// Adds the content failures of one LevelDefinition: finite Bubbles, spawns clear of the player start, a win with the
+        /// Loadout given as its Boots and Weapon tunings, and a Fast-run target that sets the Par time.
         /// </summary>
         public static void CheckContent(LevelDefinition definition, string path, PlayerTuning boots, RopeTuning weapon, List<LevelValidationFailure> failures)
         {
+            if (definition.FastRunTargetSeconds <= 0)
+            {
+                failures.Add(new LevelValidationFailure(path, LevelCheck.ParTime, "the Level has no Fast-run target, so it has no Par time and no third Star"));
+            }
+
             IReadOnlyList<BubbleSpawn> spawns = definition.BubbleSpawns;
             if (spawns.Count == 0)
             {

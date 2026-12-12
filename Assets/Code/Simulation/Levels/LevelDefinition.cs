@@ -3,17 +3,28 @@ using UnityEngine;
 
 namespace Bubbling.Simulation.Levels
 {
-    /// <summary>One Level's gameplay data (ADR 0005); a LevelSimulation is built from it. Holds the Planet radius step and the Bubble spawns so far.</summary>
+    /// <summary>One Level's gameplay data (ADR 0005); a LevelSimulation is built from it. Holds the Planet radius step, the Bubble spawns and the Fast-run target so far.</summary>
     [CreateAssetMenu(fileName = "LevelDefinition", menuName = "Bubbling/Level Definition")]
     public sealed class LevelDefinition : ScriptableObject
     {
         [SerializeField] private PlanetRadiusStep _planetRadiusStep = PlanetRadiusStep.Large;
         [SerializeField] private BubbleSpawn[] _bubbleSpawns = new BubbleSpawn[0];
 
+        [Tooltip("Fast-run target in whole seconds: how long a practised player takes to clear this Level with its allowed Loadout, playing for speed. "
+            + "Sets the Par time for the third Star: 1.5 times this, rounded up to 5 s. 0 means unset, which the Level validator rejects.")]
+        [Min(0)]
+        [SerializeField] private int _fastRunTargetSeconds;
+
         /// <summary>The size of this Level's Planet.</summary>
         public PlanetRadiusStep PlanetRadiusStep => _planetRadiusStep;
 
         /// <summary>The Bubbles placed at the Level's start.</summary>
         public IReadOnlyList<BubbleSpawn> BubbleSpawns => _bubbleSpawns ?? System.Array.Empty<BubbleSpawn>();
+
+        /// <summary>The Game Designer's Fast-run target in seconds; 0 when unset.</summary>
+        public int FastRunTargetSeconds => _fastRunTargetSeconds;
+
+        /// <summary>The Par time in seconds, from the Fast-run target: within it, a clear without losing a Life earns the third Star.</summary>
+        public int ParTimeSeconds => StarRules.ParTimeSeconds(_fastRunTargetSeconds);
     }
 }

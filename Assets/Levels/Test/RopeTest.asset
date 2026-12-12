@@ -38,3 +38,4 @@ MonoBehaviour:
     _bearingDegrees: 180
     _headingDegrees: 90
     _speedStep: 0
+  _fastRunTargetSeconds: 20

@@ -144,7 +144,7 @@ namespace Bubbling.Game.Levels
             {
                 if (events[i].Type == LevelEventType.LevelCleared)
                 {
-                    _levelCleared.Show();
+                    _levelCleared.Show(_simulation.Stars);
                     return true;
                 }
 

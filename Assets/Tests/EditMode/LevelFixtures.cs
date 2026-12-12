@@ -38,6 +38,14 @@ namespace Bubbling.Tests.EditMode
             return definition;
         }
 
+        public static LevelDefinition WithFastRunTarget(LevelDefinition definition, int seconds)
+        {
+            var serialized = new SerializedObject(definition);
+            serialized.FindProperty("_fastRunTargetSeconds").intValue = seconds;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return definition;
+        }
+
         public static void Run(LevelSimulation simulation, int ticks)
         {
             for (int i = 0; i < ticks; i++)
