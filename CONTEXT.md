@@ -74,7 +74,22 @@ The per-Level time target for the third Star. Never causes failure. Set at 1.5 t
 The Game Designer's estimate of how long a practised player takes to clear a Level with its allowed Loadout, playing for speed. It rises from 20 s (Grass 1) toward 2 min (late game) and sets the Par time.
 
 **Bubble size**:
-A baseline Bubble's size step, 1 to 4: Small, Medium, Large, Giant. A size-n Bubble takes 2^n − 1 pops to clear (1, 3, 7, 15).
+A Bubble's size step, 1 to 4: Small, Medium, Large, Giant, with one radius per size for every Bubble kind. A baseline size-n Bubble takes 2^n − 1 pops to clear (1, 3, 7, 15); other kinds' counts are in `docs/design/bubbles.md`.
+
+**Apex**:
+The height of a Bubble's lowest point at the top of its bounce, measured above the surface where it last landed. Fixed per Bubble kind and Bubble size; every bounce peaks at it (`docs/design/bubbles.md`).
+
+**Speed step**:
+A Bubble's travel speed along its great circle, set per spawn: Slow 1.9 m/s, Normal 3.2 m/s, Fast 4.5 m/s (Fast never in Grass). It does not change the bounce.
+
+**Split**:
+What a popped Bubble of size 2 to 4 does: it becomes children one size smaller of the same kind (2 for baseline, 3 for Droplet), leaving the pop point along set directions at the parent's speed after a short hop. A popped size-1 Bubble vanishes.
+
+**Pop window**:
+The rule that every Bubble kind's apex lifts its lowest point at least 2.5 m above the ground, so the player (2.0 m tall) can stand under any Bubble and pop it without being touched.
+
+**Push factor**:
+How strongly a Bubble kind is moved by Hazards that push Bubbles, as a multiple of the push on a baseline Bubble (Clay 0.5, Soap 2.0, others 1.0).
 
 **Playfield**:
 The whole Planet surface: reachable by the player and Bubbles. The HUD shows a remaining-Bubbles counter, plus an edge arrow to the nearest Bubble when none is on screen.
@@ -122,7 +137,10 @@ The data asset holding one Level's gameplay: Planet radius step, Relief features
 One authored piece of Relief in a LevelDefinition: hill, ridge, valley or crater, with a blocking flag. The Planet's height is the sum of its features.
 
 **Bubble kind**:
-A family of Bubble behavior (baseline, Clay, Soap, Droplet, Ember...): a tuning asset plus optional behavior code in the Simulation.
+A family of Bubble behavior (baseline, Clay, Soap, Droplet, Ice Droplet, Ember, Cooled Ember...): a tuning asset plus optional behavior code in the Simulation. Each kind's rules are in the Bubble behavior catalog, `docs/design/bubbles.md`.
+
+**Cooled Ember**:
+The Bubble kind an Ember splits into: it looks dark and unlit and behaves like a baseline Bubble, never growing, so an Ember's split chain stays finite.
 
 **Boot scene**:
 The first scene loaded, which stays loaded and holds the shared services (save, progress, purchases, audio, scene loading). The Planet map and Level scenes load on top of it.
