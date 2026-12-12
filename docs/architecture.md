@@ -98,6 +98,9 @@ New Environments add data plus small classes, never a central switch.
 
 - One JSON file in `Application.persistentDataPath`, with a `version` field: unlocked Levels, Stars, equipped Loadout and Skin, settings.
 - Written atomically: write a temp file, then replace the old one.
+- `SaveService` (`Bubbling.Platform.Saves`) reads and writes `save.json`; `SaveMigrations` upgrades older versions on load. A missing or unreadable file loads as empty progress. Version 1 holds each cleared Level's best Stars, keyed by Environment name and Level number.
+- `ProgressService` (same namespace) owns the progress rules: linear unlocks in campaign order (Grass 1 always open; a Level opens once the one before it is cleared, so an Environment's Level 6 opens the next Environment's Level 1), the best-Stars merge (a worse replay never lowers Stars) and the Star total. Boot creates both; `LevelEntry` records the Stars when `LevelCleared` fires.
+- Each `LevelDefinition` names its Environment and Level number (`LevelId`). Dev test Levels have Environment None and save nothing.
 - Migration functions upgrade old versions on load; each one has a test.
 - Purchases are never trusted from the save: entitlement always comes from Unity IAP and Restore.
 - No cloud save, no accounts (kids rules, #3).
@@ -111,7 +114,7 @@ New Environments add data plus small classes, never a central switch.
 
 - One EditMode test assembly; every test in it carries the `PrePush` category and runs in the pre-push hook (#6).
 - Unity Test Framework `com.unity.test-framework` 1.6.0, the version bundled with 6000.3.30f1, pinned in `Packages/manifest.json` (#21). `Bubbling.Tests.EditMode` is Editor-only, uses the NUnit that ships with the package and compiles only with `UNITY_INCLUDE_TESTS`.
-- Covered: `SphereMath`; Simulation rules (split, fixed apex, first-pop Rope, Lives and invulnerability, Stars, Par time); the Level validator over every `LevelDefinition`; save migration.
+- Covered: `SphereMath`; Simulation rules (split, fixed apex, first-pop Rope, Lives and invulnerability, Stars, Par time); the Level validator over every `LevelDefinition`; save migration, and the progress rules (unlocks, best Stars, Star total) through `SaveService` and `ProgressService` with a temp folder.
 - Simulation code is written test-first.
 - No PlayMode tests in the gate. Feel and visuals are checked by QA in the Editor and on the Pixel 11. PlayMode tests are added only when a real regression calls for one.
 
