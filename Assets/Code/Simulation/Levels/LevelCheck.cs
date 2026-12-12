@@ -17,5 +17,8 @@ namespace Bubbling.Simulation.Levels
 
         /// <summary>The Level has a Fast-run target, so it has a Par time and the third Star can be earned.</summary>
         ParTime,
+
+        /// <summary>A player who never moves is not touched by any Bubble in the Level's first 8 s.</summary>
+        StillPlayerUntouched,
     }
 }

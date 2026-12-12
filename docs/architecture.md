@@ -88,7 +88,7 @@ New Environments add data plus small classes, never a central switch.
 - The scene holds art only, plus one `LevelEntry` component referencing its `LevelDefinition`.
 - Relief: a list of features in the `LevelDefinition` (hill, ridge along an arc, valley, crater), each with position, size, height and a `blocking` flag. An Editor tool bakes the Planet mesh from them; the Environment kit gives blocking features a distinct look.
 - **Planet mesh bake** (`Bubbling.Editor.Levels.PlanetMeshBaker`): **Bubbling > Bake Planet Mesh** bakes the open Level scene, **Bubbling > Bake Planet Meshes of All Levels With Relief** every Level scene whose definition has features (also `-executeMethod` in batchmode). It writes `<Level>_Planet.asset` next to the `LevelDefinition` and puts it on the scene's Planet. The mesh is in the unit-diameter space of Unity's sphere, so `PlanetView` still scales it by twice the Planet radius. Submesh 0 is ground, submesh 1 is blocking Relief: material slot 1 takes the blocking look. Re-bake after changing features; the Simulation never reads the mesh.
-- **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, a Loadout that allows a win, and that each scene and asset are paired.
+- **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, no Bubble touching a still player in the first 8 s, a Loadout that allows a win, and that each scene and asset are paired.
 
 ## Scene flow and services
 

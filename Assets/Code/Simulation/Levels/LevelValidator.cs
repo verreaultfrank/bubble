@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Bubbling.Simulation.Bubbles;
 using Bubbling.Simulation.Players;
 using Bubbling.Simulation.Weapons;
@@ -9,7 +10,7 @@ namespace Bubbling.Simulation.Levels
 {
     /// <summary>
     /// The Level validator (docs/architecture.md, Levels): finite Bubbles counting splits, spawns clear of the player start,
-    /// a Loadout that allows a win, a Par time, and each scene and LevelDefinition paired. The PrePush suite and the Editor menu run it.
+    /// a still player untouched for 8 s, a Loadout that allows a win, a Par time, and each scene and LevelDefinition paired. The PrePush suite and the Editor menu run it.
     /// </summary>
     public static class LevelValidator
     {
@@ -24,6 +25,9 @@ namespace Bubbling.Simulation.Levels
 
         /// <summary>The largest arc in degrees a spawn can have: the far side of the Planet.</summary>
         public const float MaxSpawnArcDegrees = 180f;
+
+        /// <summary>How long a player who never moves must go untouched: 8 s at 60 Hz (docs/design/grass-levels.md, Safety rules).</summary>
+        public const int StillPlayerUntouchedTicks = 8 * SimulationClock.TicksPerSecond;
 
         private const int MaxBubbleSize = (int)BubbleSize.Giant;
 
@@ -50,8 +54,8 @@ namespace Bubbling.Simulation.Levels
         }
 
         /// <summary>
-        /// Adds the content failures of one LevelDefinition: finite Bubbles, spawns clear of the player start, a win with the
-        /// Loadout given as its Boots and Weapon tunings, and a Fast-run target that sets the Par time.
+        /// Adds the content failures of one LevelDefinition: finite Bubbles, spawns clear of the player start, a still player
+        /// untouched for 8 s, a win with the Loadout given as its Boots and Weapon tunings, and a Fast-run target that sets the Par time.
         /// </summary>
         public static void CheckContent(LevelDefinition definition, string path, PlayerTuning boots, RopeTuning weapon, List<LevelValidationFailure> failures)
         {
@@ -67,6 +71,7 @@ namespace Bubbling.Simulation.Levels
             }
 
             float ropeReach = RopeReach(weapon);
+            bool allFinite = true;
             for (int i = 0; i < spawns.Count; i++)
             {
                 BubbleSpawn spawn = spawns[i];
@@ -81,10 +86,43 @@ namespace Bubbling.Simulation.Levels
 
                 if (!IsFinite(spawn, name, path, failures))
                 {
+                    allFinite = false;
                     continue;
                 }
 
                 CheckWinnable(spawn, name, path, boots.TopSpeed, ropeReach, failures);
+            }
+
+            // A spawn with no kind or no split rule cannot be simulated; FiniteBubbles has already failed it.
+            if (spawns.Count > 0 && allFinite)
+            {
+                CheckStillPlayer(definition, path, boots, weapon, failures);
+            }
+        }
+
+        /// <summary>
+        /// Adds a failure if a Bubble touches a player who never moves within the first 8 s: steps a LevelSimulation with no input
+        /// for <see cref="StillPlayerUntouchedTicks"/> ticks and names the Bubble and tick of the first player hit.
+        /// </summary>
+        public static void CheckStillPlayer(LevelDefinition definition, string path, PlayerTuning boots, RopeTuning weapon, List<LevelValidationFailure> failures)
+        {
+            var simulation = new LevelSimulation(definition, boots, weapon);
+            for (int tick = 1; tick <= StillPlayerUntouchedTicks; tick++)
+            {
+                simulation.Step(default);
+                if (!HasPlayerHit(simulation.Events))
+                {
+                    continue;
+                }
+
+                // With no input no Rope fires and nothing splits, so each Bubble's index is still its spawn's.
+                int bubble = PlayerCapsule.FirstTouching(simulation.Player, simulation.Bubbles, simulation.PlanetRadius);
+                failures.Add(new LevelValidationFailure(
+                    path,
+                    LevelCheck.StillPlayerUntouched,
+                    "Bubble spawn " + bubble + " touches a player who never moves on tick " + tick + " (" + (tick * SimulationClock.SecondsPerTick).ToString("0.00", CultureInfo.InvariantCulture) +
+                    " s); no Bubble may touch them in the first " + StillPlayerUntouchedTicks / SimulationClock.TicksPerSecond + " s"));
+                return;
             }
         }
 
@@ -213,6 +251,19 @@ namespace Bubbling.Simulation.Levels
                     LevelCheck.WinnableLoadout,
                     name + " travels at " + speed + " m/s; the player's top speed of " + playerTopSpeed + " m/s cannot outrun it"));
             }
+        }
+
+        private static bool HasPlayerHit(IReadOnlyList<LevelEvent> events)
+        {
+            for (int i = 0; i < events.Count; i++)
+            {
+                if (events[i].Type == LevelEventType.PlayerHit)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool References(LevelSceneEntry scene, string guid)

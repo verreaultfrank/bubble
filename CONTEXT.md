@@ -174,7 +174,7 @@ The Bubble kind an Ember splits into: it looks dark and unlit and behaves like a
 The first scene loaded, which stays loaded and holds the shared services (save, progress, purchases, audio, scene loading). The Planet map and Level scenes load on top of it.
 
 **Level validator**:
-An automated check run on every LevelDefinition before push: finite Bubbles, spawns clear of the player, a winnable Loadout, scene and asset paired.
+An automated check run on every LevelDefinition before push: finite Bubbles, spawns clear of the player, a still player untouched for 8 s, a winnable Loadout, a Par time, scene and asset paired.
 
 **ADR**:
 An architecture decision record in `docs/adr/`: one page for one hard-to-reverse technical choice. Written by the Technical Director.
