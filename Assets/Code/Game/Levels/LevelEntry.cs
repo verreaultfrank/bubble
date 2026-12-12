@@ -6,6 +6,7 @@ using Bubbling.Game.Hud;
 using Bubbling.Game.Input;
 using Bubbling.Game.Players;
 using Bubbling.Game.Weapons;
+using Bubbling.Platform.Saves;
 using Bubbling.Simulation;
 using Bubbling.Simulation.Levels;
 using Bubbling.Simulation.Planets;
@@ -38,6 +39,7 @@ namespace Bubbling.Game.Levels
 
         private readonly TickAccumulator _accumulator = new TickAccumulator();
         private LevelSimulation _simulation;
+        private ProgressService _progress;
 
         // A press waits here until a tick takes it, so frames that step no tick never drop it.
         private bool _firePending;
@@ -52,6 +54,7 @@ namespace Bubbling.Game.Levels
         /// <inheritdoc />
         public void Init(BootServices services)
         {
+            _progress = services.Progress;
             _simulation = new LevelSimulation(_definition);
             _planet.Show(_simulation.PlanetRadius);
             _bubbles.Prepare(_simulation.MaxBubbles);
@@ -144,6 +147,7 @@ namespace Bubbling.Game.Levels
             {
                 if (events[i].Type == LevelEventType.LevelCleared)
                 {
+                    _progress.RecordClear(_definition.Id, _simulation.Stars);
                     _levelCleared.Show(_simulation.Stars);
                     return true;
                 }
