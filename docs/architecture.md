@@ -53,7 +53,7 @@ Namespaces match folders under `Bubbling.*` (e.g. `Bubbling.Simulation.Bubbles`)
 - Plain C# objects. One `LevelSimulation` instance per Level attempt, built from a `LevelDefinition`. The `LevelDefinition` type itself sits in Simulation (`Bubbling.Simulation.Levels`) so EditMode tests and the Level validator load the assets without the Game assembly (ADR 0005, ADR 0007); the Simulation reads it only while building, never during play.
 - Steps at a fixed **60 Hz** (`SimulationClock`). The accumulator that turns frame time into whole ticks is `TickAccumulator`, a plain class in Simulation so the PrePush suite tests it; it runs at most 5 ticks per frame and drops the rest of a longer hitch, and gives the interpolation alpha. The Game layer owns and runs the instance: `LevelEntry` feeds it the frame's time and calls `Step(input)` as many times as it says. Views interpolate between the previous and current state by its alpha. Pause stops stepping and builds up no time, so there is no catch-up on resume.
 - Input arrives as a small struct per tick (move vector, fire pressed). The Simulation never reads devices, clocks or scenes.
-- Output is state the views read (positions, sizes, Lives, Bubbles remaining, elapsed ticks) plus events (Bubble popped, split, player hit, Level cleared) for VFX, audio and HUD.
+- Output is state the views read (positions, sizes, Lives, Bubbles remaining, elapsed ticks) plus events (Bubble popped, split, player hit, Level cleared, Level failed) for VFX, audio and HUD.
 - Repeatable on the same device for the same input; no cross-device determinism.
 
 ### Spherical-world math

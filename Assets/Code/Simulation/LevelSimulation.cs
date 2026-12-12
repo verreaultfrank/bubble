@@ -8,11 +8,11 @@ using UnityEngine;
 
 namespace Bubbling.Simulation
 {
-    /// <summary>One Level attempt's gameplay, built from a LevelDefinition and stepped at 60 Hz: the player, the Bubbles and the Rope.</summary>
+    /// <summary>One Level attempt's gameplay, built from a LevelDefinition and stepped at 60 Hz: the player and their Lives, the Bubbles and the Rope.</summary>
     public sealed class LevelSimulation
     {
-        // A tick pops at most one Bubble: popped, split and Level cleared.
-        private const int EventCapacity = 4;
+        // A tick hits the player at most once (player hit, Level failed) and pops at most one Bubble (popped, split, Level cleared).
+        private const int EventCapacity = 6;
 
         private readonly PlayerTuning _playerTuning;
         private readonly RopeTuning _ropeTuning;
@@ -79,6 +79,18 @@ namespace Bubbling.Simulation
         /// <summary>True once the last Bubble has been popped.</summary>
         public bool IsCleared { get; private set; }
 
+        /// <summary>The player's Lives left in this attempt; starts at 3.</summary>
+        public int Lives { get; private set; } = LifeRules.StartingLives;
+
+        /// <summary>Ticks of invulnerability left after a hit; 0 when the player can be hit.</summary>
+        public int InvulnerableTicksLeft { get; private set; }
+
+        /// <summary>True while a hit's invulnerability lasts: Bubbles touching the player cost no Life.</summary>
+        public bool IsInvulnerable => InvulnerableTicksLeft > 0;
+
+        /// <summary>True once the last Life is lost: the attempt is over and Try again restarts the Level.</summary>
+        public bool IsFailed => Lives == 0;
+
         /// <summary>What happened during the latest tick, oldest first; cleared when the next tick starts.</summary>
         public IReadOnlyList<LevelEvent> Events => _events;
 
@@ -104,8 +116,48 @@ namespace Bubbling.Simulation
                 _bubbles[i] = BubbleMotion.Step(_bubbles[i], PlanetRadius);
             }
 
-            StepRope(input.Fire);
+            StepHits();
+            if (!IsFailed)
+            {
+                StepRope(input.Fire);
+            }
+
             ElapsedTicks++;
+        }
+
+        // A touching Bubble costs one Life and starts the invulnerability, which runs out on time whatever still overlaps (CONTEXT.md, Life).
+        private void StepHits()
+        {
+            if (InvulnerableTicksLeft > 0)
+            {
+                InvulnerableTicksLeft--;
+                if (InvulnerableTicksLeft > 0)
+                {
+                    return;
+                }
+            }
+
+            if (IsFailed)
+            {
+                return;
+            }
+
+            int touching = PlayerCapsule.FirstTouching(Player, _bubbles, PlanetRadius);
+            if (touching < 0)
+            {
+                return;
+            }
+
+            // The Bubble keeps moving: it is not popped or pushed (docs/design/bubbles.md, 1.8).
+            BubbleState bubble = _bubbles[touching];
+            Vector3 position = bubble.Centre(PlanetRadius);
+            Lives--;
+            InvulnerableTicksLeft = LifeRules.InvulnerabilityTicks;
+            _events.Add(new LevelEvent(LevelEventType.PlayerHit, bubble.Size, position));
+            if (IsFailed)
+            {
+                _events.Add(new LevelEvent(LevelEventType.LevelFailed, bubble.Size, position));
+            }
         }
 
         private void StepRope(bool fire)

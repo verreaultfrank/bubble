@@ -134,7 +134,7 @@ The game's rules running as plain C# code at a fixed 60 Hz tick, separate from U
 The player's input for one Simulation tick (`TickInput`): the move as a world-space direction whose length, 0 to 1, sets the walking speed, and whether the Fire button was pressed. The Game layer builds it from the Move stick, the Fire button and the Leash camera; the Simulation never reads devices.
 
 **Level event**:
-Something that happened during one tick of the Simulation, for VFX, audio and the HUD to react to: a Bubble popped, a Bubble split, or the Level cleared (the last Bubble popped). Views read a tick's events and never change gameplay state.
+Something that happened during one tick of the Simulation, for VFX, audio and the HUD to react to: a Bubble popped, a Bubble split, the Level cleared (the last Bubble popped), the player hit (a Bubble touched the player and cost a Life), or the Level failed (that hit cost the last Life). Views read a tick's events and never change gameplay state.
 _Avoid_: callback, message
 
 **Tangent frame**:

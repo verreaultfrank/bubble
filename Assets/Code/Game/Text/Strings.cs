@@ -11,5 +11,8 @@ namespace Bubbling.Game.Text
 
         /// <summary>The title of the screen shown when the last Bubble is popped.</summary>
         public const string LevelCleared = "Level cleared!";
+
+        /// <summary>The HUD's Lives counter; {0} is how many Lives the player has left.</summary>
+        public const string Lives = "Lives: {0}";
     }
 }
