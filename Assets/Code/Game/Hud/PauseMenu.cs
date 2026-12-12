@@ -1,4 +1,6 @@
+using Bubbling.Game.Audio;
 using Bubbling.Game.Text;
+using Bubbling.Platform.Saves;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -14,7 +16,7 @@ namespace Bubbling.Game.Hud
     }
 
     /// <summary>
-    /// The pause menu over the Level: Resume, Try again and Back to map. Escape also resumes. Back to map returns to the Planet map.
+    /// The pause menu over the Level: Resume, Try again, Back to map, and the sound and music toggles. Escape also resumes. Back to map returns to the Planet map.
     /// Placeholder look until the UI art lands.
     /// </summary>
     public sealed class PauseMenu : MonoBehaviour
@@ -24,10 +26,12 @@ namespace Bubbling.Game.Hud
         [SerializeField] private HudButton _resume;
         [SerializeField] private HudButton _tryAgain;
         [SerializeField] private HudButton _backToMap;
+        [SerializeField] private AudioToggles _audioToggles;
 
-        /// <summary>Hidden, with its labels from the Strings table.</summary>
-        public void Prepare()
+        /// <summary>Hidden, with its labels from the Strings table and the sound and music toggles showing the settings.</summary>
+        public void Prepare(SettingsService settings, AudioService audio)
         {
+            _audioToggles.Prepare(settings, audio);
             _title.text = Strings.Paused;
             _resume.Prepare(Strings.Resume);
             _tryAgain.Prepare(Strings.TryAgain);
@@ -48,6 +52,12 @@ namespace Bubbling.Game.Hud
         public PauseChoice Read()
         {
             if (!_root.activeSelf)
+            {
+                return PauseChoice.None;
+            }
+
+            // A tap on a toggle flips its setting and picks nothing else.
+            if (_audioToggles.Tick())
             {
                 return PauseChoice.None;
             }

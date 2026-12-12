@@ -17,7 +17,7 @@ namespace Bubbling.Simulation
         /// <summary>What happened.</summary>
         public LevelEventType Type { get; }
 
-        /// <summary>The size of the popped Bubble (for LevelCleared, the last one popped), or of the Bubble that touched the player.</summary>
+        /// <summary>The size of the popped Bubble (for LevelCleared, the last one popped), or of the Bubble that touched the player; unset for RopeFired.</summary>
         public BubbleSize Size { get; }
 
         /// <summary>That Bubble's centre in world space, where it happened.</summary>

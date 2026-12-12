@@ -1,4 +1,6 @@
+using Bubbling.Game.Audio;
 using Bubbling.Game.Boot;
+using Bubbling.Game.Hud;
 using Bubbling.Game.Text;
 using Bubbling.Platform.Map;
 using Bubbling.Platform.Scenes;
@@ -9,7 +11,7 @@ namespace Bubbling.Game.Map
 {
     /// <summary>
     /// The Planet map scene's entry component: the row of six Environment Planets, the shown Environment's six Level nodes and the Star
-    /// total, all read from the PlanetMap rules. It opens on the last Environment played. Tapping a Planet shows its Levels; tapping an open
+    /// total, all read from the PlanetMap rules, plus the sound and music toggles. It opens on the last Environment played. Tapping a Planet shows its Levels; tapping an open
     /// Level node loads its scene. Placeholder look until the UI art lands.
     /// </summary>
     public sealed class PlanetMapEntry : MonoBehaviour, ISceneEntry
@@ -36,6 +38,9 @@ namespace Bubbling.Game.Map
 
         [SerializeField] private UnityEngine.UI.Text _starTotal;
 
+        [Tooltip("The sound and music toggles, outside any Parental gate.")]
+        [SerializeField] private AudioToggles _audioToggles;
+
         private PlanetMap _map;
         private SceneLoader _sceneLoader;
         private Environment _shown;
@@ -47,12 +52,19 @@ namespace Bubbling.Game.Map
             _sceneLoader = services.SceneLoader;
             _map = new PlanetMap(services.Progress, HasScene);
             _starTotal.text = string.Format(Strings.StarTotal, _map.StarTotal);
+            _audioToggles.Prepare(services.Settings, services.Audio);
+            services.Audio.PlayMusic(MusicTrack.Map);
             Show(_map.OpeningEnvironment);
         }
 
         private void Update()
         {
             if (_map == null || _leaving)
+            {
+                return;
+            }
+
+            if (_audioToggles.Tick())
             {
                 return;
             }

@@ -148,6 +148,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c5012bc2a71f39d429ec1acbd310380f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Bubbling.Game::Bubbling.Game.Boot.BootEntry
+  _audioLibrary: {fileID: 11400000, guid: 79a5ced6bd50c2b44a7f146597120634, type: 2}
 --- !u!4 &346112883
 Transform:
   m_ObjectHideFlags: 0

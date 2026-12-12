@@ -42,6 +42,24 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
+        public void Rope_Fired_EmitsRopeFired_FromItsOrigin_OnceAShot()
+        {
+            LevelDefinition definition = LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium);
+            var simulation = new LevelSimulation(definition);
+
+            simulation.Step(_fire);
+
+            Assert.That(simulation.Events.Count, Is.EqualTo(1));
+            Assert.That(simulation.Events[0].Type, Is.EqualTo(LevelEventType.RopeFired));
+            Assert.That(Vector3.Distance(simulation.Events[0].Position, simulation.Rope.Origin), Is.LessThan(1e-4f));
+
+            simulation.Step(_fire);
+            Assert.That(simulation.Events.Count, Is.EqualTo(0), "firing again while the Rope is out fires nothing");
+            Object.DestroyImmediate(definition);
+        }
+
+        [Test]
+        [Category("PrePush")]
         public void Rope_DefaultWeapon_Is14MetresLong_At30MetresPerSecond_From1Point2Metres()
         {
             RopeTuning tuning = RopeTuning.Default;

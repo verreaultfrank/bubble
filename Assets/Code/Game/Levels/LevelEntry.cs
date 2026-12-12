@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Bubbling.Game.Audio;
 using Bubbling.Game.Boot;
 using Bubbling.Game.Bubbles;
 using Bubbling.Game.Cameras;
@@ -47,6 +48,7 @@ namespace Bubbling.Game.Levels
         private readonly TickAccumulator _accumulator = new TickAccumulator();
         private LevelSimulation _simulation;
         private ProgressService _progress;
+        private AudioService _audio;
         private Bubbling.Platform.Scenes.SceneLoader _sceneLoader;
         private bool _leaving;
 
@@ -73,6 +75,8 @@ namespace Bubbling.Game.Levels
         {
             _progress = services.Progress;
             _sceneLoader = services.SceneLoader;
+            _audio = services.Audio;
+            _audio.PlayMusic(MusicTrack.Level);
             _simulation = new LevelSimulation(_definition);
             _planet.Show(_simulation.PlanetRadius);
             _bubbles.Prepare(_simulation.MaxBubbles);
@@ -81,7 +85,7 @@ namespace Bubbling.Game.Levels
             _levelCleared.Prepare();
             _tryAgain.Prepare();
             _pauseButton.Prepare(Strings.PauseButton);
-            _pauseMenu.Prepare();
+            _pauseMenu.Prepare(services.Settings, services.Audio);
             ShowNewAttempt();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             DevOverlay.Attach(this, services.SceneLoader);
@@ -124,6 +128,7 @@ namespace Bubbling.Game.Levels
         // Try again: a fresh attempt from the same LevelDefinition, with 3 Lives and every Bubble back at its spawn. No penalty.
         private void TryAgain()
         {
+            _audio.PlayTryAgain();
             _simulation = new LevelSimulation(_definition);
             _tryAgain.Hide();
             Paused = false;
@@ -250,6 +255,7 @@ namespace Bubbling.Game.Levels
         // Reacts to a tick's events; true when the Level was cleared or failed and stepping should stop.
         private bool React(IReadOnlyList<LevelEvent> events)
         {
+            _audio.Play(events);
             for (int i = 0; i < events.Count; i++)
             {
                 if (events[i].Type == LevelEventType.LevelCleared)

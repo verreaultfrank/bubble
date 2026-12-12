@@ -17,5 +17,8 @@ namespace Bubbling.Simulation
 
         /// <summary>The hit cost the last Life: the attempt is over.</summary>
         LevelFailed,
+
+        /// <summary>The player fired the Rope; the event's position is where it starts.</summary>
+        RopeFired,
     }
 }

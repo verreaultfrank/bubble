@@ -29,5 +29,17 @@ namespace Bubbling.Game.Text
 
         /// <summary>The Planet map's Star total; {0} is the sum of the best Stars of every cleared Level.</summary>
         public const string StarTotal = "Stars: {0}";
+
+        /// <summary>The sound toggle while sound effects are on.</summary>
+        public const string SoundOn = "Sound: on";
+
+        /// <summary>The sound toggle while sound effects are off.</summary>
+        public const string SoundOff = "Sound: off";
+
+        /// <summary>The music toggle while music is on.</summary>
+        public const string MusicOn = "Music: on";
+
+        /// <summary>The music toggle while music is off.</summary>
+        public const string MusicOff = "Music: off";
     }
 }

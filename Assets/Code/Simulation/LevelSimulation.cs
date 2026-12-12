@@ -187,6 +187,7 @@ namespace Bubbling.Simulation
                 }
 
                 Rope = RopeMotion.Fire(Player, _ropeTuning, PlanetRadius);
+                _events.Add(new LevelEvent(LevelEventType.RopeFired, default, Rope.Origin));
             }
 
             Rope = RopeMotion.Grow(Rope, _ropeTuning);
