@@ -1,0 +1,60 @@
+using UnityEditor;
+
+namespace Bubbling.Art.Editor
+{
+    /// <summary>
+    /// Import settings for files the Blender pipeline (tools/blender/) writes into Assets/Art/.
+    /// Palette atlases: point-filtered, uncompressed, no mipmaps, so every swatch stays one flat colour.
+    /// Static kit meshes (Assets/Art/&lt;Environment&gt;/Models/): no imported materials, cameras, lights or
+    /// animation; Blender's smooth normals kept for the hull outline. Rigged models go elsewhere (e.g. Art/Characters/).
+    /// </summary>
+    public sealed class ArtImportRules : AssetPostprocessor
+    {
+        private const string ArtRoot = "Assets/Art/";
+
+        public override uint GetVersion() => 1;
+
+        private void OnPreprocessTexture()
+        {
+            if (!assetPath.StartsWith(ArtRoot) || !assetPath.EndsWith("_Palette.png"))
+            {
+                return;
+            }
+
+            var importer = (TextureImporter)assetImporter;
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = true;
+            importer.alphaSource = TextureImporterAlphaSource.None;
+            importer.mipmapEnabled = false;
+            importer.filterMode = UnityEngine.FilterMode.Point;
+            importer.wrapMode = UnityEngine.TextureWrapMode.Clamp;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.isReadable = false;
+        }
+
+        private void OnPreprocessModel()
+        {
+            if (!assetPath.StartsWith(ArtRoot) || !assetPath.Contains("/Models/"))
+            {
+                return;
+            }
+
+            var importer = (ModelImporter)assetImporter;
+            importer.globalScale = 1f;
+            importer.useFileScale = true;
+            importer.materialImportMode = ModelImporterMaterialImportMode.None;
+            importer.importCameras = false;
+            importer.importLights = false;
+            importer.importVisibility = false;
+            importer.importBlendShapes = false;
+            importer.importAnimation = false;
+            importer.animationType = ModelImporterAnimationType.None;
+            importer.importNormals = ModelImporterNormals.Import;
+            importer.importTangents = ModelImporterTangents.None;
+            importer.meshCompression = ModelImporterMeshCompression.Off;
+            importer.isReadable = false;
+            importer.addCollider = false;
+        }
+    }
+}

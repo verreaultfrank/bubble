@@ -1,0 +1,8 @@
+Resolution: 1170 x 2532 (iPhone 12, portrait)
+GPU: NVIDIA GeForce RTX 3060 (Direct3D12)
+Frame time (camera render, 300 frames): 1.62 ms = 617 fps
+Renderers: 19; unique meshes: 9; materials: 3; shaders: 1
+Triangles in the scene (one pass): 19248; draw passes (toon + outline): 37
+  M_Grass_Blocking: outline on, width 0.100
+  M_Grass_Ground: outline off
+  M_Grass_Props: outline on, width 0.045

@@ -1,0 +1,220 @@
+// Bubbling Bubble: the one shared toon shader (ADR 0003, Ticket #49).
+// Every gameplay material uses it; Environment kits change its parameters and palette, never the shader.
+//
+// Pass 1 (UniversalForward): palette colour, two-tone toon light from the main light, a soft rim,
+//                            and optional strata bands (blocking Relief).
+// Pass 2 (SRPDefaultUnlit):  the inverted-hull outline. Front faces culled, vertices pushed out along
+//                            the normal. Turn it off per material with Material.SetShaderPassEnabled.
+// Pass 3 (DepthOnly):        for a depth prepass, when the renderer needs one.
+//
+// Mobile: one texture (the palette atlas), no shadows, no extra lights, no transparency.
+// SRP Batcher compatible: every material property is in the UnityPerMaterial buffer.
+Shader "Bubbling/Toon"
+{
+    Properties
+    {
+        [MainTexture][NoScaleOffset] _BaseMap ("Palette atlas", 2D) = "white" {}
+        [MainColor] _BaseColor ("Tint", Color) = (1, 1, 1, 1)
+
+        [Header(Toon light)]
+        _ShadeColor ("Shade tint", Color) = (0.62, 0.66, 0.86, 1)
+        _ShadeStep ("Shade step (N dot L)", Range(-1, 1)) = 0.0
+        _ShadeSoftness ("Shade softness", Range(0.001, 0.5)) = 0.04
+        _RimColor ("Rim colour", Color) = (1, 1, 1, 1)
+        _RimStrength ("Rim strength", Range(0, 1)) = 0.12
+
+        [Header(Strata bands, for blocking Relief)]
+        _BandColor ("Band tint", Color) = (0.72, 0.6, 0.6, 1)
+        _BandStrength ("Band strength", Range(0, 1)) = 0
+        _BandsPerUnit ("Bands per unit (object height)", Float) = 2.5
+
+        [Header(Outline)]
+        _OutlineColor ("Outline colour", Color) = (0.12, 0.2, 0.1, 1)
+        _OutlineWidth ("Outline width (world units)", Range(0, 0.3)) = 0.06
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        CBUFFER_START(UnityPerMaterial)
+            half4 _BaseColor;
+            half4 _ShadeColor;
+            half _ShadeStep;
+            half _ShadeSoftness;
+            half4 _RimColor;
+            half _RimStrength;
+            half4 _BandColor;
+            half _BandStrength;
+            float _BandsPerUnit;
+            half4 _OutlineColor;
+            float _OutlineWidth;
+        CBUFFER_END
+
+        TEXTURE2D(_BaseMap);
+        SAMPLER(sampler_BaseMap);
+        ENDHLSL
+
+        Pass
+        {
+            Name "ToonForward"
+            Tags { "LightMode" = "UniversalForward" }
+            Cull Back
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                float3 positionWS : TEXCOORD2;
+                float heightOS : TEXCOORD3;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz);
+                output.positionCS = position.positionCS;
+                output.positionWS = position.positionWS;
+                output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                output.uv = input.uv;
+                output.heightOS = input.positionOS.y;
+                return output;
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _BaseColor.rgb;
+
+                // Strata bands: alternating stripes along the object's height (blocking Relief only).
+                half band = step(0.5h, frac(input.heightOS * _BandsPerUnit));
+                albedo = lerp(albedo, albedo * _BandColor.rgb, band * _BandStrength);
+
+                float3 normalWS = normalize(input.normalWS);
+                Light light = GetMainLight();
+                half ndotl = dot(normalWS, light.direction);
+                half lit = smoothstep(_ShadeStep - _ShadeSoftness, _ShadeStep + _ShadeSoftness, ndotl);
+                half3 colour = albedo * lerp(_ShadeColor.rgb, half3(1, 1, 1), lit) * light.color;
+
+                float3 viewWS = normalize(GetWorldSpaceViewDir(input.positionWS));
+                half rim = pow(1.0h - saturate(dot(normalWS, viewWS)), 4.0h);
+                colour += _RimColor.rgb * (rim * _RimStrength * lit);
+
+                return half4(colour, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "Outline"
+            Tags { "LightMode" = "SRPDefaultUnlit" }
+            Cull Front
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+                positionWS += normalWS * _OutlineWidth;
+                output.positionCS = TransformWorldToHClip(positionWS);
+                return output;
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                return half4(_OutlineColor.rgb, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                return output;
+            }
+
+            half Frag(Varyings input) : SV_Target
+            {
+                return input.positionCS.z;
+            }
+            ENDHLSL
+        }
+    }
+
+    FallBack Off
+}
