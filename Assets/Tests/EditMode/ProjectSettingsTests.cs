@@ -37,6 +37,24 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
+        public void CommittedSettings_AreInTheFormUrpSavesThem()
+        {
+            Assert.That(GraphicsSettings.lightsUseColorTemperature, Is.True, "URP turns on m_LightsUseColorTemperature on open.");
+
+            // URP copies the pipeline asset's MSAA into the active quality level (1x is saved as 0).
+            var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.defaultRenderPipeline;
+            int urpAntiAliasing = pipeline.msaaSampleCount == 1 ? 0 : pipeline.msaaSampleCount;
+            Object qualitySettings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0];
+            SerializedProperty levels = new SerializedObject(qualitySettings).FindProperty("m_QualitySettings");
+            for (int level = 0; level < levels.arraySize; level++)
+            {
+                int antiAliasing = levels.GetArrayElementAtIndex(level).FindPropertyRelative("antiAliasing").intValue;
+                Assert.That(antiAliasing, Is.EqualTo(urpAntiAliasing), $"Quality level {level}'s MSAA differs from the pipeline asset's; URP rewrites it on open.");
+            }
+        }
+
+        [Test]
+        [Category("PrePush")]
         public void ActiveInputHandling_IsTheInputSystemOnly()
         {
             Object playerSettings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0];
