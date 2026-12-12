@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Bubbling.Game.Audio;
 using Bubbling.Platform.Saves;
 using Bubbling.Platform.Scenes;
 using UnityEngine;
@@ -12,6 +13,9 @@ namespace Bubbling.Game.Boot
     {
         private const int FirstSceneBuildIndex = 1;
 
+        [Tooltip("The sound effects and music the AudioService plays.")]
+        [SerializeField] private AudioLibrary _audioLibrary;
+
         private readonly List<GameObject> _rootObjects = new List<GameObject>();
         private readonly List<ISceneEntry> _entries = new List<ISceneEntry>();
         private BootServices _services;
@@ -22,8 +26,13 @@ namespace Bubbling.Game.Boot
 
             var sceneLoader = new SceneLoader(new UnitySceneOperations());
             sceneLoader.SceneLoaded += OnSceneLoaded;
-            var progress = new ProgressService(new SaveService(Application.persistentDataPath));
-            _services = new BootServices(sceneLoader, progress);
+            // One save, loaded once and shared, so the progress and the settings never overwrite each other's data.
+            var save = new SaveService(Application.persistentDataPath);
+            SaveData data = save.Load();
+            var progress = new ProgressService(save, data);
+            var settings = new SettingsService(save, data);
+            var audio = new AudioService(_audioLibrary, settings, transform);
+            _services = new BootServices(sceneLoader, progress, settings, audio);
 
             string firstScenePath = FirstScenePath();
             if (!string.IsNullOrEmpty(firstScenePath))

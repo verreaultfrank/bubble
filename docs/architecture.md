@@ -53,7 +53,7 @@ Namespaces match folders under `Bubbling.*` (e.g. `Bubbling.Simulation.Bubbles`)
 - Plain C# objects. One `LevelSimulation` instance per Level attempt, built from a `LevelDefinition`. The `LevelDefinition` type itself sits in Simulation (`Bubbling.Simulation.Levels`) so EditMode tests and the Level validator load the assets without the Game assembly (ADR 0005, ADR 0007); the Simulation reads it only while building, never during play.
 - Steps at a fixed **60 Hz** (`SimulationClock`). The accumulator that turns frame time into whole ticks is `TickAccumulator`, a plain class in Simulation so the PrePush suite tests it; it runs at most 5 ticks per frame and drops the rest of a longer hitch, and gives the interpolation alpha. The Game layer owns and runs the instance: `LevelEntry` feeds it the frame's time and calls `Step(input)` as many times as it says. Views interpolate between the previous and current state by its alpha. Pause stops stepping and builds up no time, so there is no catch-up on resume.
 - Input arrives as a small struct per tick (move vector, fire pressed). The Simulation never reads devices, clocks or scenes.
-- Output is state the views read (positions, sizes, Lives, Bubbles remaining, elapsed ticks) plus events (Bubble popped, split, player hit, Level cleared, Level failed) for VFX, audio and HUD.
+- Output is state the views read (positions, sizes, Lives, Bubbles remaining, elapsed ticks) plus events (Rope fired, Bubble popped, split, player hit, Level cleared, Level failed) for VFX, audio and HUD.
 - Repeatable on the same device for the same input; no cross-device determinism.
 
 ### Spherical-world math
@@ -92,7 +92,7 @@ New Environments add data plus small classes, never a central switch.
 
 ## Scene flow and services
 
-- **Boot** (`Assets/Scenes/Boot.unity`, first in the build list) loads first and stays loaded. Its one component, `BootEntry`, turns on EnhancedTouch and creates the plain C# services into one `BootServices` object: `SceneLoader` now; `SaveService`, `ProgressService`, `PurchaseService` (Unity IAP, behind the parental gate) and `AudioService` as their Tickets land.
+- **Boot** (`Assets/Scenes/Boot.unity`, first in the build list) loads first and stays loaded. Its one component, `BootEntry`, turns on EnhancedTouch and creates the services into one `BootServices` object: `SceneLoader`, `ProgressService` and `SettingsService` (plain C#, sharing one loaded save from `SaveService`), and `AudioService`, which owns the two `AudioSource`s on a child of Boot and plays clips from the `AudioLibrary` asset; `PurchaseService` (Unity IAP, behind the parental gate) joins as its Ticket lands.
 - The **Planet map** scene and each **Level** scene are loaded additively on top and swapped by `SceneLoader` (Platform). It unloads only the scene it loaded, never Boot, and keeps only the latest request made while loading. The loaded scene becomes the active scene.
 - Each scene has one entry component (`PlanetMapEntry`, `LevelEntry`) on a root object that implements `ISceneEntry`. Once the scene is loaded, `BootEntry` calls its `Init(BootServices)`, and the entry passes the services it needs down explicitly (constructor or `Init` method).
 - In a build, Boot loads the scene at build index 1, the Planet map (`Assets/Scenes/PlanetMap.unity`, `GameScenes.PlanetMap`).

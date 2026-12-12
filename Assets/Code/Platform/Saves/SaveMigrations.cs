@@ -11,7 +11,12 @@ namespace Bubbling.Platform.Saves
                 data = FromVersion0(data);
             }
 
-            // Add the next step here when CurrentVersion goes to 2: if (data.Version < 2) { data = FromVersion1(data); }
+            if (data.Version < 2)
+            {
+                data = FromVersion1(data);
+            }
+
+            // Add the next step here when CurrentVersion goes to 3: if (data.Version < 3) { data = FromVersion2(data); }
             return data;
         }
 
@@ -19,6 +24,15 @@ namespace Bubbling.Platform.Saves
         private static SaveData FromVersion0(SaveData data)
         {
             data.Version = 1;
+            return data;
+        }
+
+        // Version 2 adds the sound and music settings. A version 1 file has neither, so both start on whatever JSON left in them.
+        private static SaveData FromVersion1(SaveData data)
+        {
+            data.SoundOn = true;
+            data.MusicOn = true;
+            data.Version = 2;
             return data;
         }
     }

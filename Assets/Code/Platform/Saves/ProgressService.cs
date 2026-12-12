@@ -16,9 +16,18 @@ namespace Bubbling.Platform.Saves
 
         /// <summary>Creates the service and loads the progress saved by <paramref name="save"/>.</summary>
         public ProgressService(SaveService save)
+            : this(save, save?.Load())
+        {
+        }
+
+        /// <summary>
+        /// Creates the service on a save already loaded by <paramref name="save"/>, shared with the other services that keep their data in
+        /// the same file (SettingsService), so each write keeps the others' data.
+        /// </summary>
+        public ProgressService(SaveService save, SaveData data)
         {
             _save = save ?? throw new System.ArgumentNullException(nameof(save));
-            _data = save.Load();
+            _data = data ?? throw new System.ArgumentNullException(nameof(data));
             ReadLevels();
             LastEnvironment = ReadEnvironment(_data.LastEnvironment);
         }

@@ -83,17 +83,32 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
-        public void Migrate_LeavesAVersion1SaveUnchanged()
+        public void Migrate_UpgradesAVersion1Save_ToVersion2_WithSoundAndMusicOn()
         {
             File.WriteAllText(_save.FilePath, "{\"_version\":1,\"_levels\":[{\"_environment\":\"Grass\",\"_number\":1,\"_stars\":2}]}");
 
             SaveData data = _save.Load();
 
-            Assert.That(data.Version, Is.EqualTo(1));
+            Assert.That(data.Version, Is.EqualTo(2));
+            Assert.That(data.SoundOn, Is.True, "a version 1 file had no sound setting: sound starts on");
+            Assert.That(data.MusicOn, Is.True, "a version 1 file had no music setting: music starts on");
             Assert.That(data.Levels.Count, Is.EqualTo(1));
             Assert.That(data.Levels[0].Environment, Is.EqualTo("Grass"));
             Assert.That(data.Levels[0].Number, Is.EqualTo(1));
             Assert.That(data.Levels[0].Stars, Is.EqualTo(2));
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void Migrate_LeavesAVersion2SaveUnchanged()
+        {
+            File.WriteAllText(_save.FilePath, "{\"_version\":2,\"_levels\":[],\"_soundOn\":false,\"_musicOn\":true}");
+
+            SaveData data = _save.Load();
+
+            Assert.That(data.Version, Is.EqualTo(2));
+            Assert.That(data.SoundOn, Is.False);
+            Assert.That(data.MusicOn, Is.True);
         }
 
         [Test]
