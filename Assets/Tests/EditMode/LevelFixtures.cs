@@ -46,6 +46,15 @@ namespace Bubbling.Tests.EditMode
             return definition;
         }
 
+        public static LevelDefinition WithId(LevelDefinition definition, Environment environment, int number)
+        {
+            var serialized = new SerializedObject(definition);
+            serialized.FindProperty("_environment").intValue = (int)environment;
+            serialized.FindProperty("_levelNumber").intValue = number;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return definition;
+        }
+
         public static LevelDefinition WithRelief(LevelDefinition definition, params ReliefFeature[] features)
         {
             var serialized = new SerializedObject(definition);
