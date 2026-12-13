@@ -42,8 +42,8 @@ namespace Bubbling.Tests.EditMode
             Relief relief = Make(Hill(30f, 5f, 2f, false));
 
             Assert.That(relief.HeightAt(OnBearingLine(30f)), Is.EqualTo(2f).Within(Tolerance));
-            Assert.That(relief.HeightAt(OnBearingLine(30f, 2.5f)), Is.EqualTo(2f * 0.75f * 0.75f).Within(Tolerance), "(1 - t²)² at half its radius");
-            Assert.That(relief.HeightAt(OnBearingLine(30f, -2.5f)), Is.EqualTo(2f * 0.75f * 0.75f).Within(Tolerance), "round: the same on both sides");
+            Assert.That(relief.HeightAt(OnBearingLine(30f, 2.5f)), Is.EqualTo(2f * 0.75f * 0.75f * 0.75f).Within(Tolerance), "(1 - t²)³ at half its radius");
+            Assert.That(relief.HeightAt(OnBearingLine(30f, -2.5f)), Is.EqualTo(2f * 0.75f * 0.75f * 0.75f).Within(Tolerance), "round: the same on both sides");
             Assert.That(relief.HeightAt(OnBearingLine(30f, 5f)), Is.EqualTo(0f).Within(Tolerance));
             Assert.That(relief.HeightAt(OnBearingLine(30f, 6f)), Is.EqualTo(0f));
         }
@@ -69,12 +69,12 @@ namespace Bubbling.Tests.EditMode
             Assert.That(ridge.HeightAt(AlongTheArc(centre, 0f)), Is.EqualTo(3f).Within(Tolerance));
             Assert.That(ridge.HeightAt(AlongTheArc(centre, 5.5f)), Is.EqualTo(3f).Within(Tolerance), "full height all along the arc");
             Assert.That(ridge.HeightAt(AlongTheArc(centre, -5.5f)), Is.EqualTo(3f).Within(Tolerance));
-            Assert.That(ridge.HeightAt(AlongTheArc(centre, 7f)), Is.EqualTo(3f * 0.75f * 0.75f).Within(Tolerance), "a rounded end, 1 m past it");
+            Assert.That(ridge.HeightAt(AlongTheArc(centre, 7f)), Is.EqualTo(3f * 0.75f * 0.75f * 0.75f).Within(Tolerance), "a rounded end, 1 m past it");
             Assert.That(ridge.HeightAt(AlongTheArc(centre, 8.5f)), Is.EqualTo(0f));
-            Assert.That(ridge.HeightAt(OnBearingLine(30f, 1f)), Is.EqualTo(3f * 0.75f * 0.75f).Within(Tolerance), "1 m across the arc");
+            Assert.That(ridge.HeightAt(OnBearingLine(30f, 1f)), Is.EqualTo(3f * 0.75f * 0.75f * 0.75f).Within(Tolerance), "1 m across the arc");
             Assert.That(ridge.HeightAt(OnBearingLine(30f, 2.5f)), Is.EqualTo(0f));
             Assert.That(valley.HeightAt(AlongTheArc(centre, 5.5f)), Is.EqualTo(-3f).Within(Tolerance), "a valley is a sunken ridge");
-            Assert.That(valley.HeightAt(OnBearingLine(30f, 1f)), Is.EqualTo(-3f * 0.75f * 0.75f).Within(Tolerance));
+            Assert.That(valley.HeightAt(OnBearingLine(30f, 1f)), Is.EqualTo(-3f * 0.75f * 0.75f * 0.75f).Within(Tolerance));
         }
 
         [Test]

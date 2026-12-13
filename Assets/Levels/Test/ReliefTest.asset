@@ -19,33 +19,65 @@ MonoBehaviour:
     _bearingDegrees: 0
     _headingDegrees: 0
     _length: 0
-    _radius: 5
-    _height: 2
+    _radius: 10
+    _height: 0.5
     _blocking: 0
   - _shape: 1
     _arcDegrees: 40
     _bearingDegrees: 0
     _headingDegrees: 90
     _length: 25
-    _radius: 1.5
-    _height: 4
+    _radius: 6
+    _height: 0.6
     _blocking: 1
   - _shape: 2
     _arcDegrees: 35
     _bearingDegrees: 180
     _headingDegrees: 90
     _length: 20
-    _radius: 3
-    _height: 2
+    _radius: 7
+    _height: 0.5
     _blocking: 0
   - _shape: 3
     _arcDegrees: 60
     _bearingDegrees: 90
     _headingDegrees: 0
     _length: 0
-    _radius: 6
-    _height: 2.5
+    _radius: 9
+    _height: 0.6
     _blocking: 1
+  - _shape: 0
+    _arcDegrees: 100
+    _bearingDegrees: 40
+    _headingDegrees: 0
+    _length: 0
+    _radius: 14
+    _height: 0.4
+    _blocking: 0
+  - _shape: 2
+    _arcDegrees: 145
+    _bearingDegrees: 300
+    _headingDegrees: 30
+    _length: 30
+    _radius: 9
+    _height: 0.4
+    _blocking: 0
+  - _shape: 0
+    _arcDegrees: 170
+    _bearingDegrees: 130
+    _headingDegrees: 0
+    _length: 0
+    _radius: 12
+    _height: 0.5
+    _blocking: 0
+  - _shape: 0
+    _arcDegrees: 115
+    _bearingDegrees: 230
+    _headingDegrees: 0
+    _length: 0
+    _radius: 13
+    _height: 0.35
+    _blocking: 0
   _bubbleSpawns:
   - _kind: {fileID: 11400000, guid: fb66e2f0b63c4f6b8c04a7e16b9c4897, type: 2}
     _size: 2
