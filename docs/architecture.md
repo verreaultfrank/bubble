@@ -31,7 +31,7 @@ Assets/
   Levels/
     Grass/          Grass1.unity + Grass1.asset (LevelDefinition), ...
     ...
-    Test/           dev test Levels (WalkTest.unity + WalkTest.asset), placeholder materials; never in the committed build list
+    Test/           dev test Levels (ReliefTest, RopeTest, SplitTest: a scene + its LevelDefinition each) and the placeholder materials every Level shares; never in the committed build list
   Scenes/           Boot.unity, PlanetMap.unity
   Settings/
     Rendering/      MobileForward.asset (URP asset, Standard) + MobileForward_BatterySaver.asset + MobileForward_Renderer.asset (shared)

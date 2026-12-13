@@ -20,7 +20,7 @@ namespace Bubbling.Tests.EditMode
         {
             "Assets/Levels/Grass/Grass1.unity",
             "Assets/Levels/Test/RopeTest.unity",
-            "Assets/Levels/Test/WalkTest.unity",
+            "Assets/Levels/Test/SplitTest.unity",
         };
 
         [Test]
@@ -44,7 +44,7 @@ namespace Bubbling.Tests.EditMode
         {
             string[] scenes = BuildScenes.ForBuild(BuildList, LevelScenes, development: true);
 
-            Assert.That(scenes, Is.EqualTo(BuildList.Concat(new[] { "Assets/Levels/Test/RopeTest.unity", "Assets/Levels/Test/WalkTest.unity" })));
+            Assert.That(scenes, Is.EqualTo(BuildList.Concat(new[] { "Assets/Levels/Test/RopeTest.unity", "Assets/Levels/Test/SplitTest.unity" })));
         }
 
         [Test]
