@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Bubbling.Editor.Levels;
@@ -54,18 +55,50 @@ namespace Bubbling.Tests.EditMode
             Assert.That(blocking.Length, Is.GreaterThan(0));
             Assert.That(ground.Length, Is.GreaterThan(blocking.Length));
             Vector3[] vertices = mesh.vertices;
-            for (int i = 0; i < blocking.Length; i += 3)
+            var border = new HashSet<int>(blocking);
+            border.IntersectWith(ground);
+            Assert.That(border, Is.Not.Empty, "triangles are cut along the blocking outline");
+
+            // A cut triangle has corners on the outline (shared by both slots); its other corners are on its own side.
+            for (int i = 0; i < blocking.Length; i++)
             {
-                Assert.That(relief.IsBlockingAt(vertices[blocking[i]] + vertices[blocking[i + 1]] + vertices[blocking[i + 2]]), Is.True);
+                Assert.That(border.Contains(blocking[i]) || relief.IsBlockingAt(vertices[blocking[i]]), Is.True, $"blocking corner {i}");
             }
 
-            for (int i = 0; i < ground.Length; i += 3)
+            for (int i = 0; i < ground.Length; i++)
             {
-                Vector3 a = vertices[ground[i]];
-                Vector3 b = vertices[ground[i + 1]];
-                Vector3 c = vertices[ground[i + 2]];
-                Assert.That(relief.IsBlockingAt(a + b + c), Is.False);
-                Assert.That(Vector3.Dot(Vector3.Cross(b - a, c - a), a + b + c), Is.GreaterThan(0f), "every triangle faces out");
+                Assert.That(border.Contains(ground[i]) || !relief.IsBlockingAt(vertices[ground[i]]), Is.True, $"ground corner {i}");
+            }
+
+            AssertFacesOut(vertices, blocking);
+            AssertFacesOut(vertices, ground);
+
+            Object.DestroyImmediate(mesh);
+            Object.DestroyImmediate(definition);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void PlanetMesh_BlockingBorder_FollowsTheFeatureOutline_NotTheGrid()
+        {
+            // A blocking hill at the player start: its outline is the circle at its radius around the start's up.
+            const float HillRadius = 5f;
+            LevelDefinition definition = LevelFixtures.WithRelief(
+                LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium),
+                new ReliefFeature(ReliefShape.Hill, 0f, 0f, 0f, 0f, HillRadius, 3f, true));
+            float planetRadius = PlanetRadii.For(PlanetRadiusStep.Medium);
+
+            Mesh mesh = PlanetMeshBaker.Build(definition, 32);
+
+            var border = new HashSet<int>(mesh.GetTriangles(PlanetMeshBaker.BlockingSubmesh));
+            border.IntersectWith(mesh.GetTriangles(PlanetMeshBaker.GroundSubmesh));
+            Assert.That(border.Count, Is.GreaterThan(16), "the border has vertices all round the hill");
+            Vector3[] vertices = mesh.vertices;
+            foreach (int vertex in border)
+            {
+                Vector3 up = PlayerStart.Frame.Up;
+                float metresFromCentre = Mathf.Atan2(Vector3.Cross(vertices[vertex], up).magnitude, Vector3.Dot(vertices[vertex], up)) * planetRadius;
+                Assert.That(metresFromCentre, Is.EqualTo(HillRadius).Within(1e-3f), $"border vertex {vertex} is on the outline");
             }
 
             Object.DestroyImmediate(mesh);
@@ -122,6 +155,17 @@ namespace Bubbling.Tests.EditMode
             Assert.That(mesh.bounds.extents.x, Is.EqualTo(0.5f).Within(1e-4f), "Unity's sphere size");
             Object.DestroyImmediate(mesh);
             Object.DestroyImmediate(definition);
+        }
+
+        private static void AssertFacesOut(Vector3[] vertices, int[] triangles)
+        {
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                Vector3 a = vertices[triangles[i]];
+                Vector3 b = vertices[triangles[i + 1]];
+                Vector3 c = vertices[triangles[i + 2]];
+                Assert.That(Vector3.Dot(Vector3.Cross(b - a, c - a), a + b + c), Is.GreaterThan(0f), $"triangle {i / 3} faces out");
+            }
         }
     }
 }

@@ -35,25 +35,18 @@ namespace Bubbling.Editor.Levels
         public static Mesh Build(LevelDefinition definition, int resolution = DefaultResolution)
         {
             float planetRadius = PlanetRadii.For(definition.PlanetRadiusStep);
-            Relief relief = Relief.For(definition);
-            float scale = 0.5f / planetRadius;
+            var builder = new Builder(Relief.For(definition), planetRadius, 6 * (resolution + 1) * (resolution + 1));
             int side = resolution + 1;
-            var vertices = new Vector3[6 * side * side];
-            var normals = new Vector3[vertices.Length];
-            var ground = new List<int>();
-            var blocking = new List<int>();
 
             for (int face = 0; face < 6; face++)
             {
                 CubeFace(face, out Vector3 normal, out Vector3 axisA, out Vector3 axisB);
-                int first = face * side * side;
+                int first = builder.VertexCount;
                 for (int y = 0; y < side; y++)
                 {
                     for (int x = 0; x < side; x++)
                     {
-                        Vector3 direction = CubeToSphere(normal, axisA, axisB, (float)x / resolution, (float)y / resolution);
-                        vertices[first + (y * side) + x] = Surface(relief, direction, planetRadius) * scale;
-                        normals[first + (y * side) + x] = SurfaceNormal(relief, direction, planetRadius);
+                        builder.AddVertex(CubeToSphere(normal, axisA, axisB, (float)x / resolution, (float)y / resolution));
                     }
                 }
 
@@ -65,24 +58,13 @@ namespace Bubbling.Editor.Levels
                         int b = a + 1;
                         int c = a + side;
                         int d = c + 1;
-                        AddTriangle(relief, vertices, a, c, b, ground, blocking);
-                        AddTriangle(relief, vertices, b, c, d, ground, blocking);
+                        builder.AddCell(a, c, b);
+                        builder.AddCell(b, c, d);
                     }
                 }
             }
 
-            var mesh = new Mesh
-            {
-                name = definition.name + "_Planet",
-                indexFormat = vertices.Length > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16,
-                vertices = vertices,
-                normals = normals,
-                subMeshCount = 2,
-            };
-            mesh.SetTriangles(ground, GroundSubmesh);
-            mesh.SetTriangles(blocking, BlockingSubmesh);
-            mesh.RecalculateBounds();
-            return mesh;
+            return builder.ToMesh(definition.name + "_Planet");
         }
 
         /// <summary>The path of a Level's baked Planet mesh file: <c>&lt;Level&gt;_Planet.asset</c> next to its LevelDefinition.</summary>
@@ -231,21 +213,154 @@ namespace Bubbling.Editor.Levels
             return new SerializedObject(entry).FindProperty("_definition").objectReferenceValue as LevelDefinition;
         }
 
-        private static void AddTriangle(Relief relief, Vector3[] vertices, int a, int b, int c, List<int> ground, List<int> blocking)
-        {
-            Vector3 centre = vertices[a] + vertices[b] + vertices[c];
-            List<int> target = relief.IsBlockingAt(centre) ? blocking : ground;
-
-            // Unity draws the side that cross(b - a, c - a) points to: keep it facing out, whatever the cube face's orientation.
-            bool facesOut = Vector3.Dot(Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]), centre) > 0f;
-            target.Add(a);
-            target.Add(facesOut ? b : c);
-            target.Add(facesOut ? c : b);
-        }
-
         private static Vector3 Surface(Relief relief, Vector3 direction, float planetRadius)
         {
             return direction * (planetRadius + relief.HeightAt(direction));
+        }
+
+        private static Vector3 SurfaceDirectionBetween(Vector3 from, Vector3 to, float share)
+        {
+            return Vector3.Lerp(from, to, share).normalized;
+        }
+
+        // The mesh being built: grid vertices by direction, and the cells' triangles sorted into the two submeshes. A cell triangle that the
+        // blocking outline crosses is cut along it (#132), so the border between the two materials follows the outline, not the grid.
+        private sealed class Builder
+        {
+            // Halvings of an edge when finding where the outline crosses it: well under a millimetre on any Planet.
+            private const int CrossingSteps = 20;
+
+            private readonly Relief _relief;
+            private readonly float _planetRadius;
+            private readonly float _scale;
+            private readonly List<Vector3> _directions;
+            private readonly List<bool> _isBlocking;
+            private readonly List<Vector3> _vertices;
+            private readonly List<Vector3> _normals;
+            private readonly List<int> _ground = new List<int>();
+            private readonly List<int> _blocking = new List<int>();
+            private readonly Dictionary<long, int> _crossings = new Dictionary<long, int>();
+
+            public Builder(Relief relief, float planetRadius, int capacity)
+            {
+                _relief = relief;
+                _planetRadius = planetRadius;
+                _scale = 0.5f / planetRadius;
+                _directions = new List<Vector3>(capacity);
+                _isBlocking = new List<bool>(capacity);
+                _vertices = new List<Vector3>(capacity);
+                _normals = new List<Vector3>(capacity);
+            }
+
+            public int VertexCount => _vertices.Count;
+
+            public int AddVertex(Vector3 direction)
+            {
+                _directions.Add(direction);
+                _isBlocking.Add(_relief.IsBlockingAt(direction));
+                _vertices.Add(Surface(_relief, direction, _planetRadius) * _scale);
+                _normals.Add(SurfaceNormal(_relief, direction, _planetRadius));
+                return _vertices.Count - 1;
+            }
+
+            // One triangle of a grid cell. If its corners disagree on blocking, the outline crosses the two edges that meet at the odd
+            // corner: the odd corner keeps a triangle up to the crossings, and the other two corners keep the quad on the other side.
+            public void AddCell(int a, int b, int c)
+            {
+                bool blockingA = _isBlocking[a];
+                if (blockingA == _isBlocking[b] && blockingA == _isBlocking[c])
+                {
+                    AddTriangle(a, b, c, blockingA);
+                    return;
+                }
+
+                // Turn the corners, keeping their winding, so the odd corner comes first.
+                if (_isBlocking[b] != blockingA && _isBlocking[b] != _isBlocking[c])
+                {
+                    (a, b, c) = (b, c, a);
+                }
+                else if (_isBlocking[c] != blockingA && _isBlocking[c] != _isBlocking[b])
+                {
+                    (a, b, c) = (c, a, b);
+                }
+
+                int crossingAB = Crossing(a, b);
+                int crossingAC = Crossing(a, c);
+                bool oddIsBlocking = _isBlocking[a];
+                AddTriangle(a, crossingAB, crossingAC, oddIsBlocking);
+                AddTriangle(crossingAB, b, c, !oddIsBlocking);
+                AddTriangle(crossingAB, c, crossingAC, !oddIsBlocking);
+            }
+
+            public Mesh ToMesh(string name)
+            {
+                var mesh = new Mesh
+                {
+                    name = name,
+                    indexFormat = _vertices.Count > ushort.MaxValue ? IndexFormat.UInt32 : IndexFormat.UInt16,
+                };
+                mesh.SetVertices(_vertices);
+                mesh.SetNormals(_normals);
+                mesh.subMeshCount = 2;
+                mesh.SetTriangles(_ground, GroundSubmesh);
+                mesh.SetTriangles(_blocking, BlockingSubmesh);
+                mesh.RecalculateBounds();
+                return mesh;
+            }
+
+            // The vertex where the blocking outline crosses the edge between two corners, made once per edge so the triangles either side
+            // share it and the surface stays closed.
+            private int Crossing(int from, int to)
+            {
+                long key = from < to ? ((long)from << 32) | (uint)to : ((long)to << 32) | (uint)from;
+                if (_crossings.TryGetValue(key, out int vertex))
+                {
+                    return vertex;
+                }
+
+                // Search from the lower index, so the edge gives the same point whichever triangle asks first.
+                int low = from < to ? from : to;
+                int high = from < to ? to : from;
+                Vector3 lowDirection = _directions[low];
+                Vector3 highDirection = _directions[high];
+                bool lowIsBlocking = _isBlocking[low];
+                float sameSide = 0f;
+                float otherSide = 1f;
+                for (int i = 0; i < CrossingSteps; i++)
+                {
+                    float middle = 0.5f * (sameSide + otherSide);
+                    if (_relief.IsBlockingAt(SurfaceDirectionBetween(lowDirection, highDirection, middle)) == lowIsBlocking)
+                    {
+                        sameSide = middle;
+                    }
+                    else
+                    {
+                        otherSide = middle;
+                    }
+                }
+
+                vertex = AddVertex(SurfaceDirectionBetween(lowDirection, highDirection, 0.5f * (sameSide + otherSide)));
+                _crossings.Add(key, vertex);
+                return vertex;
+            }
+
+            private void AddTriangle(int a, int b, int c, bool blocking)
+            {
+                List<int> target = blocking ? _blocking : _ground;
+                Vector3 centre = _vertices[a] + _vertices[b] + _vertices[c];
+
+                // Unity draws the side that cross(b - a, c - a) points to: keep it facing out, whatever the cube face's orientation.
+                float outward = Vector3.Dot(Vector3.Cross(_vertices[b] - _vertices[a], _vertices[c] - _vertices[a]), centre);
+                if (outward == 0f)
+                {
+                    return; // A cut so close to a corner that the sliver has no area.
+                }
+
+                bool facesOut = outward > 0f;
+                target.Add(a);
+                target.Add(facesOut ? b : c);
+                target.Add(facesOut ? c : b);
+            }
         }
 
         // The normal from the height function's slope, so cube-face seams get matching normals and stay invisible.
