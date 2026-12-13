@@ -10,7 +10,8 @@ namespace Bubbling.Art.Editor
     /// <summary>
     /// Rebuilds the Grass kit's Unity side (Tickets #49, #128) from the files tools/blender/grass_kit.py writes:
     /// the kit materials, one prefab per mesh, and the reference scene that shows every kit piece, on the Reference
-    /// Planet and on a Planet baked from Relief by #44, with the player (#50, PlayerBuilder) and a line-up of its clips.
+    /// Planet and on a Planet baked from Relief by #44, with the player (#50, PlayerBuilder) and a line-up of its clips, and
+    /// the rubber Bubble (#51, BubbleKitBuilder) in its four sizes, in flight and in a line-up, with a spot for its effects.
     /// Menu: Bubbling > Art > Rebuild Grass Kit. Batchmode: -executeMethod Bubbling.Art.Editor.GrassKitBuilder.Build
     /// </summary>
     public static class GrassKitBuilder
@@ -32,6 +33,15 @@ namespace Bubbling.Art.Editor
 
         /// <summary>Where the second Reference Planet that holds the player's clip line-up (#50) sits.</summary>
         public static readonly Vector3 LineUpOrigin = new Vector3(-200f, 0f, 0f);
+
+        /// <summary>Where the third Reference Planet that holds the Bubble line-up and the effect spot (#51) sits.</summary>
+        public static readonly Vector3 BubbleLineUpOrigin = new Vector3(0f, 0f, 200f);
+
+        /// <summary>The empty object in the air above the Bubble line-up where the capture plays the pop and split effects.</summary>
+        public const string VfxSpotName = "VfxSpot";
+
+        /// <summary>The parent of the Bubbles in flight over the main Reference Planet, seen from the GameplayCamera.</summary>
+        public const string BubblesInFlightName = "BubblesInFlight";
 
         // Palette swatch indices (row * 8 + column), as in PALETTE of tools/blender/grass_kit.py.
         private const int GrassLight = 0;
@@ -108,6 +118,13 @@ namespace Bubbling.Art.Editor
             // The player (#50) stands in for Ref_Player once PlayerBuilder has made it.
             GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerBuilder.PrefabPath);
             prefabs["Player"] = player != null ? player : prefabs["Ref_Player"];
+
+            // The rubber Bubble (#51), once BubbleKitBuilder has made it.
+            GameObject bubble = AssetDatabase.LoadAssetAtPath<GameObject>(BubbleKitBuilder.BubblePrefabPath);
+            if (bubble != null)
+            {
+                prefabs["Bubble"] = bubble;
+            }
 
             BuildReferenceScene(prefabs, ground, planetBlocking);
             AssetDatabase.SaveAssets();
@@ -263,8 +280,10 @@ namespace Bubbling.Art.Editor
             Place(prefabs, kit, "Grass_FlowerYellow", -0.6f, 5.0f, 0f, 1f);
             Place(prefabs, kit, "Grass_Mushroom", -1.9f, -3.7f, 0f, 1f);
             Place(prefabs, kit, "Grass_Mushroom", 2.7f, -3.3f, 60f, 1.2f);
+            BuildBubblesInFlight(prefabs);
             Object.DestroyImmediate(surface);
             BuildPlayerLineUp(prefabs);
+            BuildBubbleLineUp(prefabs);
 
             BuildBakedPlanet(prefabs, ground, planetBlocking);
 
@@ -358,6 +377,80 @@ namespace Bubbling.Art.Editor
             Vector3 position = LineUpOrigin + (Vector3.up * (ground + 2.4f)) + (Vector3.back * 9.5f);
             camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position, Vector3.up));
             camera.enabled = false;
+        }
+
+        // The four Bubble sizes in the air over the main Reference Planet, round the player but never over them, at heights
+        // a bounce passes through (lowest point in metres above the ground), as the GameplayCamera sees them in a Level.
+        private static void BuildBubblesInFlight(IReadOnlyDictionary<string, GameObject> prefabs)
+        {
+            if (!prefabs.ContainsKey("Bubble"))
+            {
+                return;
+            }
+
+            var parent = new GameObject(BubblesInFlightName).transform;
+            // (size, x, z on the tangent plane at the top of the Planet, lowest point above the ground)
+            (int size, float x, float z, float lowest)[] bubbles = { (4, 1.4f, 5.6f, 4.0f), (3, -2.2f, -4.6f, 3.0f), (2, 2.6f, -1.8f, 2.5f), (1, -1.9f, 2.3f, 2.0f) };
+            foreach ((int size, float x, float z, float lowest) in bubbles)
+            {
+                Vector3 up = new Vector3(x, PlanetRadius, z).normalized;
+                float ground = Physics.Raycast(up * (PlanetRadius * 2f), -up, out RaycastHit hit, PlanetRadius * 2f) ? (PlanetRadius * 2f) - hit.distance : PlanetRadius;
+                PlaceBubble(prefabs["Bubble"], parent, Vector3.zero, up, ground + lowest, size);
+            }
+        }
+
+        // The four sizes side by side just above the ground of a third Reference Planet, for a close look at the rubber, its
+        // gloss and outline from the side (BubbleCamera), and the spot in the air above where the capture plays the effects
+        // (VfxCamera). Both cameras are off by default.
+        private static void BuildBubbleLineUp(IReadOnlyDictionary<string, GameObject> prefabs)
+        {
+            if (!prefabs.ContainsKey("Bubble"))
+            {
+                return;
+            }
+
+            GameObject planet = Instantiate(prefabs["Grass_ReferencePlanet"], null, BubbleLineUpOrigin, Quaternion.identity);
+            planet.name = "Grass_ReferencePlanet (Bubble line-up)";
+            var lineUp = new GameObject("BubbleLineUp").transform;
+            (int size, float offset)[] bubbles = { (1, -4.6f), (2, -2.7f), (3, 0.1f), (4, 4.0f) };
+            foreach ((int size, float offset) in bubbles)
+            {
+                Vector3 up = new Vector3(offset, PlanetRadius, 0f).normalized;
+                PlaceBubble(prefabs["Bubble"], lineUp, BubbleLineUpOrigin, up, PlanetRadius + 0.5f, size);
+            }
+
+            Vector3 top = BubbleLineUpOrigin + (Vector3.up * PlanetRadius);
+            var camera = new GameObject("BubbleCamera").AddComponent<Camera>();
+            SetUpSideCamera(camera, 34f);
+            Vector3 target = top + (Vector3.up * 1.3f);
+            Vector3 position = top + (Vector3.up * 2.6f) + (Vector3.back * 14f);
+            camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position, Vector3.up));
+
+            var spot = new GameObject(VfxSpotName).transform;
+            spot.position = top + (Vector3.up * 10f);
+            var vfxCamera = new GameObject("VfxCamera").AddComponent<Camera>();
+            SetUpSideCamera(vfxCamera, 34f);
+            vfxCamera.transform.SetPositionAndRotation(spot.position + (Vector3.back * 16f), Quaternion.LookRotation(Vector3.forward, Vector3.up));
+        }
+
+        private static void SetUpSideCamera(Camera camera, float fieldOfView)
+        {
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = SkyColour;
+            camera.fieldOfView = fieldOfView;
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 60f;
+            camera.enabled = false;
+        }
+
+        // A Bubble of a size (1 to 4) whose lowest point is lowest metres from the centre of the Planet at origin, along up,
+        // scaled to its diameter and upright, as a BubbleView places its body.
+        private static void PlaceBubble(GameObject prefab, Transform parent, Vector3 origin, Vector3 up, float lowest, int size)
+        {
+            float radius = BubbleKitBuilder.Radii[size - 1];
+            GameObject bubble = Instantiate(prefab, parent, origin + (up * (lowest + radius)), Quaternion.FromToRotation(Vector3.up, up));
+            bubble.name = $"Bubble_Rubber (size {size})";
+            bubble.transform.localScale = Vector3.one * (radius * 2f);
         }
 
         // Sets a player instance to one frame of a clip, so the still reference scene shows the pose.

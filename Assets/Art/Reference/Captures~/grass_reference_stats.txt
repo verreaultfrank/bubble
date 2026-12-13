@@ -1,11 +1,16 @@
 Resolution: 1170 x 2532 (iPhone 12, portrait)
 GPU: NVIDIA GeForce RTX 3060 (Direct3D12)
-Frame time (camera render, 300 frames): 1.93 ms = 518 fps
-Renderers: 22 (5 skinned); unique meshes: 9; materials: 5; shaders: 1
-Triangles in the scene (one pass): 129652; draw passes (toon + outline): 43
+Frame time (camera render, 300 frames): 3.97 ms = 252 fps
+Renderers: 31 (5 skinned); unique meshes: 10; materials: 6; shaders: 1
+Triangles in the scene (one pass): 155892; draw passes (toon + outline): 60
   Skinned mesh Player_Body: 5692 triangles, 23 bones, 2916 vertices
+  M_Bubble_Rubber: outline on, width 0.050
   M_Grass_Blocking: outline on, width 0.100
   M_Grass_Ground: outline off
   M_Grass_PlanetBlocking: outline on, width 0.100
   M_Grass_Props: outline on, width 0.045
   M_Player_Default: outline on, width 0.030
+  Effect Vfx_BubblePop/Shards: up to 20 triangles a particle, 12 for a size-4 Bubble, pool of 64
+  Effect Vfx_BubblePop/Ring: up to 288 triangles a particle, 1 for a size-4 Bubble, pool of 8
+  Effect Vfx_BubbleSplit/Puffs: up to 80 triangles a particle, 8 for a size-4 Bubble, pool of 48
+Size-4 split, every particle alive: 1168 triangles (one pass); 3 particle systems, each one toon and one outline draw; opaque, so no blending overdraw
