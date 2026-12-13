@@ -23,5 +23,8 @@ namespace Bubbling.Simulation.Levels
 
         /// <summary>The Level names an Environment and a number 1 to 6, and no other LevelDefinition has the same LevelId.</summary>
         CampaignId,
+
+        /// <summary>The player start is not on blocking Relief, and no Bubble spawn is turned back by blocking Relief on its first tick.</summary>
+        SpawnsClearOfRelief,
     }
 }

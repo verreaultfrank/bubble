@@ -374,6 +374,89 @@ namespace Bubbling.Tests.EditMode
             Assert.That(failures, Is.Empty);
         }
 
+        [Test]
+        [Category("PrePush")]
+        public void Spawn_WedgedAgainstABlockingWall_FailsSpawnsClearOfRelief()
+        {
+            // A 20 m blocking wall whose crest is half the Giant's radius ahead: the probe at half a radius is inside it on the first tick.
+            LevelDefinition definition = WithWallAhead(20f);
+            var simulation = new LevelSimulation(definition);
+            Vector3 forward = simulation.Bubbles[0].Frame.Forward;
+            simulation.Step(default);
+            Assert.That(Vector3.Dot(simulation.Bubbles[0].Frame.Forward, forward), Is.LessThan(-0.99f), "the Simulation turns it back on its first tick");
+
+            List<LevelValidationFailure> failures = Content(definition);
+
+            AssertFailsOnly(failures, LevelCheck.SpawnsClearOfRelief);
+            Assert.That(failures.Count, Is.EqualTo(1));
+            Assert.That(failures[0].Message, Does.StartWith("Bubble spawn 0 is turned back by blocking Relief on its first tick"));
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void Spawn_AboveALowBlockingWall_IsClearOfRelief()
+        {
+            // The wall's top is below the Giant's underside at apex, so it passes over it (docs/design/bubbles.md, 1.7).
+            Assert.That(Content(WithWallAhead(5f)), Is.Empty);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void Spawn_InsideADeepBlockingCrater_ClearOfItsWalls_PassesAndStaysTrapped()
+        {
+            // Trapped on purpose (docs/design/bubbles.md, 1.7): a 15 m deep crater is deeper than the Giant's 8 m apex.
+            const float CraterRadius = 8f;
+            LevelDefinition definition = LevelFixtures.WithRelief(
+                Make(PlanetRadiusStep.Medium, new LevelFixtures.Spawn(_baseline, BubbleSize.Giant, 90f, 0f, 0f, BubbleSpeedStep.Normal)),
+                new ReliefFeature(ReliefShape.Crater, 90f, 0f, 0f, 0f, CraterRadius, 15f, true));
+
+            Assert.That(Content(definition), Is.Empty);
+
+            var simulation = new LevelSimulation(definition);
+            Vector3 centre = simulation.Bubbles[0].Frame.Up;
+            for (int tick = 0; tick < 20 * SimulationClock.TicksPerSecond; tick++)
+            {
+                simulation.Step(default);
+                float arcMetres = Vector3.Angle(centre, simulation.Bubbles[0].Frame.Up) * Mathf.Deg2Rad * simulation.PlanetRadius;
+                Assert.That(arcMetres, Is.LessThan(CraterRadius), "still in the crater on tick " + tick);
+            }
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void PlayerStart_OnBlockingRelief_FailsSpawnsClearOfRelief()
+        {
+            LevelDefinition definition = WithHillAtStart(true);
+
+            List<LevelValidationFailure> failures = Content(definition);
+
+            AssertFailsOnly(failures, LevelCheck.SpawnsClearOfRelief);
+            Assert.That(failures[0].Message, Does.Contain("player start"));
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void PlayerStart_OnNonBlockingRelief_IsClearOfRelief()
+        {
+            Assert.That(Content(WithHillAtStart(false)), Is.Empty);
+        }
+
+        // A Giant at 90° heading away from the start, with a blocking wall across its path, its crest half the Giant's radius ahead.
+        private LevelDefinition WithWallAhead(float height)
+        {
+            float crestArc = 90f + (0.5f * BubbleRadii.For(BubbleSize.Giant) / PlanetRadii.Medium * Mathf.Rad2Deg);
+            return LevelFixtures.WithRelief(
+                Make(PlanetRadiusStep.Medium, new LevelFixtures.Spawn(_baseline, BubbleSize.Giant, 90f, 0f, 0f, BubbleSpeedStep.Normal)),
+                new ReliefFeature(ReliefShape.Ridge, crestArc, 0f, 90f, 30f, 1f, height, true));
+        }
+
+        private LevelDefinition WithHillAtStart(bool blocking)
+        {
+            return LevelFixtures.WithRelief(
+                Make(PlanetRadiusStep.Medium, Spawn(_baseline, BubbleSize.Giant, 90f, BubbleSpeedStep.Normal)),
+                new ReliefFeature(ReliefShape.Hill, 0f, 0f, 0f, 0f, 3f, 1f, blocking));
+        }
+
         private static int FirstPlayerHitTick(LevelDefinition definition)
         {
             var simulation = new LevelSimulation(definition);
