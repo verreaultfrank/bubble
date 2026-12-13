@@ -1,6 +1,6 @@
 # 0009: Baked Planet meshes are binary files in Git LFS, at 64 cells per cube face
 
-**Status:** Accepted (#122, 2026-12-13). Adds to ADR 0005.
+**Status:** Accepted (#122, 2026-12-13). Adds to ADR 0005. ADR 0010 confirms the 64-cell resolution against the performance budget.
 
 ## Context
 

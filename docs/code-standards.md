@@ -30,7 +30,7 @@ Microsoft C# conventions with Unity adjustments, enforced by `.editorconfig` at 
 
 ## Performance rules
 
-Target: a steady **60 fps on iPhone 12**, with a 30 fps battery-saver tier. Triangle, draw-call and memory budgets come from the later performance-budget Ticket.
+Target: a steady **60 fps on iPhone 12** in the Standard quality tier, with a 30 fps Battery saver tier (ADR 0010). The frame, triangle, draw-call and memory budgets are in `docs/performance-budget.md`; an asset or Level over one needs a Ticket or an ADR.
 
 - No per-frame heap allocations in gameplay code (no LINQ, closures, string building or `new` of reference types in `Update` or `Step`).
 - Pool Bubbles, Rope segments and VFX; never `Instantiate`/`Destroy` during play.

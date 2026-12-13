@@ -8,6 +8,7 @@ Decided in the grilling session for issue #14. The Technical Director owns this 
 |---|---|---|
 | Engine | Unity 6.3 LTS, pinned at 6000.3.30f1 | 0006 |
 | Rendering | URP, mobile Forward renderer, one shared hand-written toon shader (`Bubbling/Toon`) with an inverted-hull outline pass, no real-time shadows | 0003, 0008 |
+| Performance | Two quality tiers, Standard (60 fps) and Battery saver (30 fps); budgets in `docs/performance-budget.md` | 0010 |
 | Input | Input System package with EnhancedTouch; old Input Manager off | 0004 |
 | Gameplay | Our own fixed-tick Simulation in pure C#; no PhysX for gameplay | 0002 |
 | Level data | One `LevelDefinition` ScriptableObject per Level; Relief as analytic features; baked Planet meshes binary in Git LFS | 0005, 0009 |
@@ -33,7 +34,7 @@ Assets/
     Test/           dev test Levels (WalkTest.unity + WalkTest.asset), placeholder materials; never in the committed build list
   Scenes/           Boot.unity, PlanetMap.unity
   Settings/
-    Rendering/      MobileForward.asset (URP asset) + MobileForward_Renderer.asset
+    Rendering/      MobileForward.asset (URP asset, Standard) + MobileForward_BatterySaver.asset + MobileForward_Renderer.asset (shared)
   Tests/
     EditMode/       Bubbling.Tests.EditMode
 ```
@@ -41,7 +42,7 @@ Assets/
 | Assembly | Holds | May reference |
 |---|---|---|
 | `Bubbling.Simulation` | Rules, `SphereMath`, Bubble/Rope/player/Hazard state, the tick and `TickAccumulator`, Bubble kinds' behavior hooks, Level validator logic, and the gameplay data asset types (`LevelDefinition`, `BubbleKind`) | `UnityEngine` math types, plus `ScriptableObject` for data-only assets (ADR 0007). No `MonoBehaviour`, `GameObject`, `Time`, `UnityEngine.Random`, PhysX |
-| `Bubbling.Platform` | `SceneLoader`, save, the Planet map rules (`PlanetMap`), IAP, parental gate logic, platform queries | Simulation (for data types) |
+| `Bubbling.Platform` | `SceneLoader`, save, the Planet map rules (`PlanetMap`), quality tiers (`QualityTiers`), IAP, parental gate logic, platform queries | Simulation (for data types) |
 | `Bubbling.Game` | Boot and scene entry components, views, input, camera, HUD, Planet map, audio playback, the `Strings` table, dev overlay | Simulation, Platform |
 | `Bubbling.Editor` | Relief mesh baking, Level tools, validator menu | All of the above |
 | `Bubbling.Art.Editor` | Art import rules, Environment kit builders, the reference-scene capture (3D/Technical Artist, ADR 0008) | None of ours, and none of ours reference it. Anything that needs gameplay types goes in `Bubbling.Editor` |
@@ -95,7 +96,7 @@ New Environments add data plus small classes, never a central switch.
 
 ## Scene flow and services
 
-- **Boot** (`Assets/Scenes/Boot.unity`, first in the build list) loads first and stays loaded. Its one component, `BootEntry`, turns on EnhancedTouch and creates the services into one `BootServices` object: `SceneLoader`, `ProgressService` and `SettingsService` (plain C#, sharing one loaded save from `SaveService`), and `AudioService`, which owns the two `AudioSource`s on a child of Boot and plays clips from the `AudioLibrary` asset; `PurchaseService` (Unity IAP, behind the parental gate) joins as its Ticket lands.
+- **Boot** (`Assets/Scenes/Boot.unity`, first in the build list) loads first and stays loaded. Its one component, `BootEntry`, applies the quality tier (`QualityTiers.Apply`: the quality level and `Application.targetFrameRate`, since phones otherwise run at 30 fps; ADR 0010), turns on EnhancedTouch and creates the services into one `BootServices` object: `SceneLoader`, `ProgressService` and `SettingsService` (plain C#, sharing one loaded save from `SaveService`), and `AudioService`, which owns the two `AudioSource`s on a child of Boot and plays clips from the `AudioLibrary` asset; `PurchaseService` (Unity IAP, behind the parental gate) joins as its Ticket lands.
 - The **Planet map** scene and each **Level** scene are loaded additively on top and swapped by `SceneLoader` (Platform). It unloads only the scene it loaded, never Boot, and keeps only the latest request made while loading. The loaded scene becomes the active scene.
 - Each scene has one entry component (`PlanetMapEntry`, `LevelEntry`) on a root object that implements `ISceneEntry`. Once the scene is loaded, `BootEntry` calls its `Init(BootServices)`, and the entry passes the services it needs down explicitly (constructor or `Init` method).
 - In a build, Boot loads the scene at build index 1, the Planet map (`Assets/Scenes/PlanetMap.unity`, `GameScenes.PlanetMap`).
