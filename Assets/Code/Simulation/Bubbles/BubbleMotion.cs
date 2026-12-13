@@ -49,7 +49,7 @@ namespace Bubbling.Simulation.Bubbles
         public static BubbleState Step(in BubbleState bubble, Relief relief, float planetRadius)
         {
             const float Dt = SimulationClock.SecondsPerTick;
-            TangentFrame frame = SphereMath.Travel(bubble.Frame, bubble.Frame.Forward * (bubble.TravelSpeed * Dt), planetRadius);
+            TangentFrame frame = Travelled(bubble, planetRadius);
             if (IsBlocked(frame, bubble.Height, bubble.Radius, relief, planetRadius))
             {
                 // A wall: go back along the same great circle at the same speed, from where it was; the bounce is unchanged (1.7).
@@ -82,6 +82,12 @@ namespace Bubbling.Simulation.Bubbles
             return new BubbleState(bubble.Kind, bubble.Size, frame, height, verticalSpeed, bubble.TravelSpeed);
         }
 
+        /// <summary>Whether blocking Relief turns the Bubble back on its next tick: <see cref="Step"/>'s wall test, without stepping it.</summary>
+        public static bool TurnsBackOnNextTick(in BubbleState bubble, Relief relief, float planetRadius)
+        {
+            return IsBlocked(Travelled(bubble, planetRadius), bubble.Height, bubble.Radius, relief, planetRadius);
+        }
+
         /// <summary>
         /// Whether a Bubble whose lowest point is at <paramref name="height"/> above the Planet radius, moved to <paramref name="frame"/>, would sit
         /// in blocking Relief: its underside is tested under its centre and at points ahead of it along its travel direction.
@@ -100,6 +106,12 @@ namespace Bubbling.Simulation.Bubbles
             }
 
             return false;
+        }
+
+        // Where one tick of travel along its great circle takes the Bubble, before any wall turns it back.
+        private static TangentFrame Travelled(in BubbleState bubble, float planetRadius)
+        {
+            return SphereMath.Travel(bubble.Frame, bubble.Frame.Forward * (bubble.TravelSpeed * SimulationClock.SecondsPerTick), planetRadius);
         }
     }
 }

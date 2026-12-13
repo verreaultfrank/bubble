@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Bubbling.Simulation.Bubbles;
+using Bubbling.Simulation.Planets;
 using Bubbling.Simulation.Players;
 using Bubbling.Simulation.Weapons;
 using UnityEngine;
@@ -10,7 +11,7 @@ namespace Bubbling.Simulation.Levels
 {
     /// <summary>
     /// The Level validator (docs/architecture.md, Levels): finite Bubbles counting splits, spawns clear of the player start,
-    /// a still player untouched for 8 s, a Loadout that allows a win, a Par time, a campaign LevelId used once, and each scene and LevelDefinition paired. The PrePush suite and the Editor menu run it.
+    /// a player start and spawns clear of blocking Relief, a still player untouched for 8 s, a Loadout that allows a win, a Par time, a campaign LevelId used once, and each scene and LevelDefinition paired. The PrePush suite and the Editor menu run it.
     /// </summary>
     public static class LevelValidator
     {
@@ -55,7 +56,7 @@ namespace Bubbling.Simulation.Levels
         }
 
         /// <summary>
-        /// Adds the content failures of one LevelDefinition: a campaign LevelId, finite Bubbles, spawns clear of the player start, a still player
+        /// Adds the content failures of one LevelDefinition: a campaign LevelId, finite Bubbles, spawns clear of the player start and of blocking Relief, a still player
         /// untouched for 8 s, a win with the Loadout given as its Boots and Weapon tunings, and a Fast-run target that sets the Par time.
         /// </summary>
         public static void CheckContent(LevelDefinition definition, string path, PlayerTuning boots, RopeTuning weapon, List<LevelValidationFailure> failures)
@@ -82,6 +83,13 @@ namespace Bubbling.Simulation.Levels
                 failures.Add(new LevelValidationFailure(path, LevelCheck.FiniteBubbles, "the Level has no Bubbles, so there is nothing to clear"));
             }
 
+            float planetRadius = PlanetRadii.For(definition.PlanetRadiusStep);
+            Relief relief = Relief.For(definition);
+            if (relief.IsBlockingAt(PlayerStart.Frame.Up))
+            {
+                failures.Add(new LevelValidationFailure(path, LevelCheck.SpawnsClearOfRelief, "the player start is on blocking Relief; move the feature off the start or turn its blocking off"));
+            }
+
             float ropeReach = RopeReach(weapon);
             bool allFinite = true;
             for (int i = 0; i < spawns.Count; i++)
@@ -102,6 +110,7 @@ namespace Bubbling.Simulation.Levels
                     continue;
                 }
 
+                CheckClearOfRelief(spawn, name, path, relief, planetRadius, failures);
                 CheckWinnable(spawn, name, path, boots.TopSpeed, ropeReach, failures);
             }
 
@@ -264,6 +273,20 @@ namespace Bubbling.Simulation.Levels
             }
 
             return finite;
+        }
+
+        // A spawn wedged against blocking Relief turns back on its first tick. A spawn inside a blocking crater or valley, clear of its walls,
+        // passes: it is trapped there on purpose (docs/design/bubbles.md, 1.7).
+        private static void CheckClearOfRelief(BubbleSpawn spawn, string name, string path, Relief relief, float planetRadius, List<LevelValidationFailure> failures)
+        {
+            BubbleState bubble = BubbleMotion.Spawn(spawn, new BubbleKindTuning(spawn.Kind), PlayerStart.Frame, relief, planetRadius);
+            if (BubbleMotion.TurnsBackOnNextTick(bubble, relief, planetRadius))
+            {
+                failures.Add(new LevelValidationFailure(
+                    path,
+                    LevelCheck.SpawnsClearOfRelief,
+                    name + " is turned back by blocking Relief on its first tick, wedged against a feature; move it clear of the feature or change its heading"));
+            }
         }
 
         // The spawn and every child it splits into must be under the Rope's reach at apex, and slower than the player.
