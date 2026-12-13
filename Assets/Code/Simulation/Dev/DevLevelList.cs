@@ -19,7 +19,6 @@ namespace Bubbling.Simulation.Dev
             "Assets/Levels/Test/ReliefTest.unity",
             "Assets/Levels/Test/RopeTest.unity",
             "Assets/Levels/Test/SplitTest.unity",
-            "Assets/Levels/Test/WalkTest.unity",
         };
     }
 }
