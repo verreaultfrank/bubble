@@ -87,6 +87,10 @@ Bubbles pass through each other and never collide, whatever their kind. Two over
 - **Non-blocking Relief** (hills, valleys, craters with `blocking` off) only changes the ground: Bubbles land on it and their apex follows it (1.2).
 - **Blocking Relief** is a wall to Bubbles. When a Bubble's sphere would move into a blocking feature, below that feature's surface, its travel direction reverses: it goes back along its own great circle at the same speed. Its bounce does not change. A Bubble whose lowest point is above the feature's surface passes over it and may land on it.
 - A Bubble in a blocking valley or crater whose apex is lower than the valley's depth can never leave it.
+- **Spawn rules** (decided in #149; the Level validator's `SpawnsClearOfRelief` check):
+  - **A Bubble spawn inside a blocking crater or valley is allowed**, trapped there on purpose, as long as it is clear of the walls. It stays poppable: the player walks over all Relief, so they can walk in and fire from the floor, and the Fairness limits (1.9) are measured from the ground it lands on, the floor. Its splits start at the pop point, so they are trapped too. What the player sees: a Bubble bouncing back and forth between the walls of a blocking crater, never leaving it.
+  - **A Bubble spawn that blocking Relief turns back on its first tick fails** the validator: it starts wedged against a wall, below the feature's surface.
+  - **A player start on blocking Relief fails** the validator, even though the player walks over all Relief. Blocking Relief stops the Rope, so the start must be clear ground where the first shot is never cut short, and the player never begins on a wall's slope. Move the feature off the start, or turn its blocking off.
 - How the Rope and the player meet Relief is outside this doc (Rope: `CONTEXT.md`; player slopes: the item catalogue, #59).
 
 ### 1.8 Touching the player
