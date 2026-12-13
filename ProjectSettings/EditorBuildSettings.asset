@@ -11,5 +11,23 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/PlanetMap.unity
     guid: e919f940d514e2042a47bc380615247e
+  - enabled: 1
+    path: Assets/Levels/Grass/Grass1.unity
+    guid: 58be1d268dc44471aa4ee00518a4de8b
+  - enabled: 1
+    path: Assets/Levels/Grass/Grass2.unity
+    guid: bfbe067e68bd402aa5b0d63b1136e34c
+  - enabled: 1
+    path: Assets/Levels/Grass/Grass3.unity
+    guid: 581a51a0b3e74dc8a4e57cc7e52544c3
+  - enabled: 1
+    path: Assets/Levels/Grass/Grass4.unity
+    guid: 3cd40089edb94bf9b24c1845f2ea915f
+  - enabled: 1
+    path: Assets/Levels/Grass/Grass5.unity
+    guid: b20cfc6ff14841bd8a994fa9b8317b29
+  - enabled: 1
+    path: Assets/Levels/Grass/Grass6.unity
+    guid: d7e61ec8187f464a8f203d56eb64405c
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

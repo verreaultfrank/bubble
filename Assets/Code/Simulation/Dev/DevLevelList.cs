@@ -10,6 +10,12 @@ namespace Bubbling.Simulation.Dev
         /// <summary>The asset path of every scene under Assets/Levels/, in ordinal order.</summary>
         public static readonly string[] ScenePaths =
         {
+            "Assets/Levels/Grass/Grass1.unity",
+            "Assets/Levels/Grass/Grass2.unity",
+            "Assets/Levels/Grass/Grass3.unity",
+            "Assets/Levels/Grass/Grass4.unity",
+            "Assets/Levels/Grass/Grass5.unity",
+            "Assets/Levels/Grass/Grass6.unity",
             "Assets/Levels/Test/ReliefTest.unity",
             "Assets/Levels/Test/RopeTest.unity",
             "Assets/Levels/Test/SplitTest.unity",
