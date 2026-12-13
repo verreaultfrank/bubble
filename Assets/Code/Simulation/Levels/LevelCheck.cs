@@ -20,5 +20,8 @@ namespace Bubbling.Simulation.Levels
 
         /// <summary>A player who never moves is not touched by any Bubble in the Level's first 8 s.</summary>
         StillPlayerUntouched,
+
+        /// <summary>The Level names an Environment and a number 1 to 6, and no other LevelDefinition has the same LevelId.</summary>
+        CampaignId,
     }
 }

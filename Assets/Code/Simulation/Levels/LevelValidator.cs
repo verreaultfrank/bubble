@@ -10,7 +10,7 @@ namespace Bubbling.Simulation.Levels
 {
     /// <summary>
     /// The Level validator (docs/architecture.md, Levels): finite Bubbles counting splits, spawns clear of the player start,
-    /// a still player untouched for 8 s, a Loadout that allows a win, a Par time, and each scene and LevelDefinition paired. The PrePush suite and the Editor menu run it.
+    /// a still player untouched for 8 s, a Loadout that allows a win, a Par time, a campaign LevelId used once, and each scene and LevelDefinition paired. The PrePush suite and the Editor menu run it.
     /// </summary>
     public static class LevelValidator
     {
@@ -49,16 +49,28 @@ namespace Bubbling.Simulation.Levels
                 }
             }
 
+            CheckUniqueIds(definitions, failures);
             CheckPairing(definitions, scenes, failures);
             return failures;
         }
 
         /// <summary>
-        /// Adds the content failures of one LevelDefinition: finite Bubbles, spawns clear of the player start, a still player
+        /// Adds the content failures of one LevelDefinition: a campaign LevelId, finite Bubbles, spawns clear of the player start, a still player
         /// untouched for 8 s, a win with the Loadout given as its Boots and Weapon tunings, and a Fast-run target that sets the Par time.
         /// </summary>
         public static void CheckContent(LevelDefinition definition, string path, PlayerTuning boots, RopeTuning weapon, List<LevelValidationFailure> failures)
         {
+            LevelId id = definition.Id;
+            if (id.Environment == Environment.None)
+            {
+                failures.Add(new LevelValidationFailure(path, LevelCheck.CampaignId, "the Level's Environment is None, so it saves no progress; only test Levels under " + TestLevelFolder + " may leave it unset"));
+            }
+
+            if (id.Number < 1 || id.Number > LevelId.LevelsPerEnvironment)
+            {
+                failures.Add(new LevelValidationFailure(path, LevelCheck.CampaignId, "the Level's number is " + id.Number + "; numbers are 1 to " + LevelId.LevelsPerEnvironment));
+            }
+
             if (definition.FastRunTargetSeconds <= 0)
             {
                 failures.Add(new LevelValidationFailure(path, LevelCheck.ParTime, "the Level has no Fast-run target, so it has no Par time and no third Star"));
@@ -123,6 +135,33 @@ namespace Bubbling.Simulation.Levels
                     "Bubble spawn " + bubble + " touches a player who never moves on tick " + tick + " (" + (tick * SimulationClock.SecondsPerTick).ToString("0.00", CultureInfo.InvariantCulture) +
                     " s); no Bubble may touch them in the first " + StillPlayerUntouchedTicks / SimulationClock.TicksPerSecond + " s"));
                 return;
+            }
+        }
+
+        /// <summary>
+        /// Adds a failure for each non-test LevelDefinition whose LevelId an earlier one already has, naming the earlier one: two Levels
+        /// with one id would share a save record and an unlock. Test Levels all keep Environment None and are skipped.
+        /// </summary>
+        public static void CheckUniqueIds(IReadOnlyList<LevelDefinitionEntry> definitions, List<LevelValidationFailure> failures)
+        {
+            var firstPathById = new Dictionary<LevelId, string>();
+            for (int i = 0; i < definitions.Count; i++)
+            {
+                LevelDefinitionEntry entry = definitions[i];
+                if (IsTestLevel(entry.Path))
+                {
+                    continue;
+                }
+
+                LevelId id = entry.Definition.Id;
+                if (firstPathById.TryGetValue(id, out string firstPath))
+                {
+                    failures.Add(new LevelValidationFailure(entry.Path, LevelCheck.CampaignId, "its LevelId " + id + " is already used by " + firstPath + "; each Level has its own"));
+                }
+                else
+                {
+                    firstPathById.Add(id, entry.Path);
+                }
             }
         }
 
