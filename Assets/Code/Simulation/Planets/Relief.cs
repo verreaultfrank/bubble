@@ -71,7 +71,7 @@ namespace Bubbling.Simulation.Planets
             return height < HeightAt(direction) && IsBlockingAt(direction);
         }
 
-        // (1 - t²)², flat at the top and meeting the ground smoothly at t = 1.
+        // (1 - t²)³: a soft rounded top and a long, gentle foot that meets the ground with no crease (slope and curvature both zero) at t = 1.
         private static float Bump(float t)
         {
             float a = t * t;
@@ -81,7 +81,7 @@ namespace Bubbling.Simulation.Planets
             }
 
             float b = 1f - a;
-            return b * b;
+            return b * b * b;
         }
 
         // A feature in the Planet's frame, with its sizes as angles at the centre.
