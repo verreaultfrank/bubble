@@ -1,6 +1,6 @@
 # 0003: URP with a shared toon shader and inverted-hull outlines
 
-**Status:** Accepted (grilling #14, 2026-12-10)
+**Status:** Accepted (grilling #14, 2026-12-10). Amended by ADR 0008: the shader is hand-written HLSL, not Shader Graph.
 
 ## Context
 
@@ -9,7 +9,7 @@ The project is on the built-in render pipeline, which Unity is phasing out. The 
 ## Decision
 
 - Switch to the Universal Render Pipeline with the mobile Forward renderer.
-- One shared toon shader, authored in Shader Graph, used by every gameplay material; Environment kits change parameters and palettes, not shaders.
+- One shared toon shader (hand-written HLSL with the outline as its own pass, ADR 0008), used by every gameplay material; Environment kits change parameters and palettes, not shaders.
 - Outlines are inverted-hull meshes (a second, front-culled pass or shell), not a full-screen edge-detection effect.
 - No real-time shadows in gameplay. Bubble shadows are blob decals or quads placed by the views.
 

@@ -10,6 +10,7 @@ namespace Bubbling.Tests.EditMode
         [TestCase("Bubbling.Platform", "Bubbling.Simulation")]
         [TestCase("Bubbling.Game", "Bubbling.Simulation", "Bubbling.Platform")]
         [TestCase("Bubbling.Editor", "Bubbling.Simulation", "Bubbling.Platform", "Bubbling.Game")]
+        [TestCase("Bubbling.Art.Editor")]
         [Category("PrePush")]
         public void Assembly_ReferencesOnlyTheAssembliesBelowIt(string assemblyName, params string[] allowed)
         {
@@ -26,6 +27,7 @@ namespace Bubbling.Tests.EditMode
         [TestCase("Bubbling.Platform", false)]
         [TestCase("Bubbling.Game", false)]
         [TestCase("Bubbling.Editor", true)]
+        [TestCase("Bubbling.Art.Editor", true)]
         [TestCase("Bubbling.Tests.EditMode", true)]
         [Category("PrePush")]
         public void Assembly_IsEditorOnly_OnlyForEditorAndTests(string assemblyName, bool editorOnly)
@@ -33,6 +35,20 @@ namespace Bubbling.Tests.EditMode
             Assembly assembly = Find(assemblyName);
             bool isEditorOnly = (assembly.flags & AssemblyFlags.EditorAssembly) != 0;
             Assert.That(isEditorOnly, Is.EqualTo(editorOnly));
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void ArtEditor_IsReferencedByNoneOfOurAssemblies()
+        {
+            Find("Bubbling.Art.Editor");
+            string[] referencing = CompilationPipeline.GetAssemblies()
+                .Where(a => a.name.StartsWith("Bubbling.") && a.name != "Bubbling.Art.Editor")
+                .Where(a => a.assemblyReferences.Any(reference => reference.name == "Bubbling.Art.Editor"))
+                .Select(a => a.name)
+                .ToArray();
+
+            Assert.That(referencing, Is.Empty, "Bubbling.Art.Editor is art tooling only (ADR 0008); move shared code to Bubbling.Editor.");
         }
 
         private static Assembly Find(string assemblyName)

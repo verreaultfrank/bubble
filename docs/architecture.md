@@ -7,7 +7,7 @@ Decided in the grilling session for issue #14. The Technical Director owns this 
 | Area | Choice | ADR |
 |---|---|---|
 | Engine | Unity 6.3 LTS, pinned at 6000.3.30f1 | 0006 |
-| Rendering | URP, mobile Forward renderer, one shared toon shader, inverted-hull outlines, no real-time shadows | 0003 |
+| Rendering | URP, mobile Forward renderer, one shared hand-written toon shader (`Bubbling/Toon`) with an inverted-hull outline pass, no real-time shadows | 0003, 0008 |
 | Input | Input System package with EnhancedTouch; old Input Manager off | 0004 |
 | Gameplay | Our own fixed-tick Simulation in pure C#; no PhysX for gameplay | 0002 |
 | Level data | One `LevelDefinition` ScriptableObject per Level; Relief as analytic features | 0005 |
@@ -20,6 +20,8 @@ Decided in the grilling session for issue #14. The Technical Director owns this 
 ```
 Assets/
   Art/              3D/Technical Artist: one folder per Environment kit (Art/Grass/, Art/Earth/...), plus Art/Shared/
+    Shared/Shaders/ Toon.shader (Bubbling/Toon, ADR 0008)
+    Editor/         Bubbling.Art.Editor (Editor-only): art import rules, kit builders, reference-scene capture
   Code/
     Simulation/     Bubbling.Simulation
     Game/           Bubbling.Game
@@ -42,9 +44,10 @@ Assets/
 | `Bubbling.Platform` | `SceneLoader`, save, the Planet map rules (`PlanetMap`), IAP, parental gate logic, platform queries | Simulation (for data types) |
 | `Bubbling.Game` | Boot and scene entry components, views, input, camera, HUD, Planet map, audio playback, the `Strings` table, dev overlay | Simulation, Platform |
 | `Bubbling.Editor` | Relief mesh baking, Level tools, validator menu | All of the above |
+| `Bubbling.Art.Editor` | Art import rules, Environment kit builders, the reference-scene capture (3D/Technical Artist, ADR 0008) | None of ours, and none of ours reference it. Anything that needs gameplay types goes in `Bubbling.Editor` |
 | `Bubbling.Tests.EditMode` | The `PrePush` suite | Simulation, Platform, Editor (and URP's runtime assembly, for the settings tests) |
 
-References point one way only: Game → Platform → Simulation. Simulation references nothing of ours. Our assemblies are not auto-referenced; a PrePush test (`AssemblyLayoutTests`) fails if a reference points the wrong way.
+References point one way only: Game → Platform → Simulation. Simulation references nothing of ours. Our assemblies are not auto-referenced; a PrePush test (`AssemblyLayoutTests`) fails if a reference points the wrong way, if `Bubbling.Art.Editor` references or is referenced by another of ours, or if an Editor-only assembly stops being Editor-only.
 
 Namespaces match folders under `Bubbling.*` (e.g. `Bubbling.Simulation.Bubbles`).
 
