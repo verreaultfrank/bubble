@@ -1,10 +1,11 @@
-"""Rebuilds the Grass art kit (Ticket #49): the palette atlas and every kit mesh.
+"""Rebuilds the Grass art kit (Tickets #49, #128): the palette atlas, the grass patch layout and every kit mesh.
 
 Run headless from the repo root:
     blender -b --factory-startup -P tools/blender/grass_kit.py -- [--out Assets/Art]
 
 Writes:
     Assets/Art/Grass/Grass_Palette.png        the Grass palette atlas (8 x 8 swatches)
+    Assets/Art/Grass/Shaders/GrassPatches.hlsl the grass patch layout the ground material draws (#128)
     Assets/Art/Grass/Models/Grass_*.fbx       ground, Relief and props
     Assets/Art/Reference/Models/Ref_*.fbx     reference-scene helpers (stand-in player)
 
@@ -57,6 +58,9 @@ PALETTE = {
     # row 3: reference helpers
     "ref_grey": (200, 200, 212),
     "ref_dark": (90, 90, 110),
+    # row 3 (cont.): bare ground between the grass patches (#128)
+    "soil": (158, 116, 78),
+    "soil_dark": (150, 116, 76),
 }
 NAMES = list(PALETTE.keys())
 
@@ -91,6 +95,144 @@ def write_palette_png(path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as f:
         f.write(png)
+
+
+# --- Grass patches (#128) --------------------------------------------------------------------
+# The ground material draws grass patches from a field over the Planet's directions, so they drape over any Planet
+# mesh (the Reference Planet or a Level's baked Planet) and its Relief, with no geometry of their own. Each patch is a
+# cluster of soft lobes (metaballs on the unit sphere); a patch's edge is where the summed field crosses 0.5. The
+# layout is written as an HLSL include, so it rebuilds from this script and needs no texture beyond the palette.
+PATCH_SEED = 128
+PATCH_KINDS = [  # (count, lobe angular radius range in degrees, lobes per patch range)
+    (6, (34.0, 46.0), (2, 4)),  # large meadows
+    (8, (19.0, 27.0), (2, 3)),  # medium patches
+    (8, (8.0, 12.0), (1, 2)),   # small tufts
+]
+PATCH_MAX_LOBES = 56
+
+
+def _random_direction(rng):
+    while True:
+        v = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
+        if 0.01 < v.length_squared <= 1.0:
+            return v.normalized()
+
+
+def _offset_direction(rng, centre, angle):
+    """A direction about `angle` radians from `centre`, in a random bearing."""
+    side = centre.orthogonal().normalized()
+    side.rotate(Matrix.Rotation(rng.uniform(0, 2 * math.pi), 3, centre))
+    axis = centre.cross(side).normalized()
+    return (Matrix.Rotation(angle, 3, axis) @ centre).normalized()
+
+
+def patch_lobes():
+    """Every lobe as (direction in Unity object space, angular radius in radians, weight). Seeded: rebuilds the same."""
+    import random
+
+    rng = random.Random(PATCH_SEED)
+    lobes = []
+    centres = []
+    for count, (r_min, r_max), (n_min, n_max) in PATCH_KINDS:
+        for _ in range(count):
+            # Spread patch centres out so patches keep bare ground between them.
+            for _attempt in range(40):
+                centre = _random_direction(rng)
+                # The visible edge of a lone lobe is at about 0.55 of its radius.
+                if all(centre.angle(c) > math.radians(0.55 * (r_max + other)) for c, other in centres):
+                    break
+            centres.append((centre, r_max))
+            radius = math.radians(rng.uniform(r_min, r_max))
+            lobes.append((centre, radius, 1.0))
+            for _ in range(rng.randint(n_min, n_max) - 1):
+                # Satellite lobes stick out of the main one: elongated, bean, clover and L shapes.
+                lobe_radius = radius * rng.uniform(0.45, 0.8)
+                offset = radius * rng.uniform(0.55, 0.95)
+                lobes.append((_offset_direction(rng, centre, offset), lobe_radius, rng.uniform(0.8, 1.0)))
+    if len(lobes) > PATCH_MAX_LOBES:
+        raise ValueError(f"{len(lobes)} grass patch lobes; the shader budget is {PATCH_MAX_LOBES}")
+    return lobes
+
+
+def patch_field(direction, lobes):
+    """The same field as GrassPatchField in the HLSL below, for the coverage check."""
+    field = 0.0
+    for centre, radius, weight in lobes:
+        chord2 = (2.0 * math.sin(radius / 2.0)) ** 2
+        falloff = max(0.0, 1.0 - (1.0 - direction.dot(centre)) * 2.0 / chord2)
+        field += weight * falloff * falloff
+    d = Vector((direction.x, direction.z, direction.y))  # Unity axes, as written to the HLSL
+    wobble = (math.sin(d.dot(Vector((23.0, 17.0, -19.0)))) * math.sin(d.dot(Vector((-13.0, 29.0, 11.0))))
+              + 0.5 * math.sin(d.dot(Vector((41.0, -37.0, 31.0)))))
+    return field + 0.07 * wobble
+
+
+def patch_coverage(lobes, samples=4000):
+    """The share of the Planet's directions inside a patch (field above 0.5), over an even spiral of directions."""
+    inside = 0
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    for i in range(samples):
+        z = 1.0 - 2.0 * (i + 0.5) / samples
+        r = math.sqrt(1.0 - z * z)
+        direction = Vector((math.cos(golden * i) * r, math.sin(golden * i) * r, z))
+        inside += patch_field(direction, lobes) > 0.5
+    return inside / samples
+
+
+def write_patch_layout(path):
+    lobes = patch_lobes()
+    lines = [
+        "// Written by tools/blender/grass_kit.py (Ticket #128). Do not edit: change PATCH_KINDS or PATCH_SEED and rerun.",
+        "// The Grass patch layout: soft lobes on the unit sphere, in object space (Unity axes).",
+        "// Each lobe: xyz = direction, w = 2 / chord radius^2, the falloff constant. Weights follow.",
+        "#ifndef BUBBLING_GRASS_PATCHES_INCLUDED",
+        "#define BUBBLING_GRASS_PATCHES_INCLUDED",
+        "",
+        f"#define GRASS_PATCH_LOBES {len(lobes)}",
+        "",
+        "static const float4 GrassPatchLobes[GRASS_PATCH_LOBES] =",
+        "{",
+    ]
+    for direction, radius, weight in lobes:
+        # Blender (x, y, z) -> Unity object space after the FBX export (axis_up Y, axis_forward -Z): (x, z, y) up to
+        # the handedness flip, which does not matter for a random layout. Baked Planets are already in Unity space.
+        x, y, z = direction.x, direction.z, direction.y
+        chord2 = (2.0 * math.sin(radius / 2.0)) ** 2
+        lines.append(f"    float4({x:+.5f}, {y:+.5f}, {z:+.5f}, {2.0 / chord2:.4f}), // {math.degrees(radius):4.1f} deg")
+    lines += [
+        "};",
+        "",
+        "static const float GrassPatchWeights[GRASS_PATCH_LOBES] =",
+        "{",
+        "    " + ", ".join(f"{w:.3f}" for _, _, w in lobes),
+        "};",
+        "",
+        "// The summed field at a unit direction: 0 on bare ground, 0.5 at a patch edge, about 1 or more inside.",
+        "// Edges wobble a little, so patches never read as circles.",
+        "float GrassPatchField(float3 direction)",
+        "{",
+        "    float field = 0.0;",
+        "    [unroll]",
+        "    for (int i = 0; i < GRASS_PATCH_LOBES; i++)",
+        "    {",
+        "        // |d - c|^2 = 2 - 2 d.c, over the lobe's chord radius squared",
+        "        float q = (1.0 - dot(direction, GrassPatchLobes[i].xyz)) * GrassPatchLobes[i].w;",
+        "        float falloff = saturate(1.0 - q);",
+        "        field += GrassPatchWeights[i] * falloff * falloff;",
+        "    }",
+        "",
+        "    float wobble = sin(dot(direction, float3(23.0, 17.0, -19.0))) * sin(dot(direction, float3(-13.0, 29.0, 11.0)))",
+        "                 + 0.5 * sin(dot(direction, float3(41.0, -37.0, 31.0)));",
+        "    return field + 0.07 * wobble;",
+        "}",
+        "",
+        "#endif",
+        "",
+    ]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", newline="\n") as f:
+        f.write("\n".join(lines))
+    print(f"[grass_kit] GrassPatches.hlsl written: {len(lobes)} lobes, {patch_coverage(lobes):.0%} of the Planet in patches")
 
 
 # --- Mesh helpers --------------------------------------------------------------------------
@@ -189,15 +331,34 @@ def export(obj, path):
 
 
 # --- Kit pieces (Blender Z up; each piece stands on z = 0) -----------------------------------
+# Decorative Relief of the Reference Planet: (direction in Blender space, angular radius in degrees, height in metres).
+# Negative heights are dips. Same (1 - t^2)^2 profile as Relief.HeightAt (#44), so the reference shows the patches
+# draping over the kind of ground a Level bake makes.
+REFERENCE_RELIEF = [
+    ((0.30, 0.25, 1.0), 16, 0.9),
+    ((-0.35, -0.30, 1.0), 13, 0.7),
+    ((-0.10, 0.45, 1.0), 10, -0.45),
+    ((0.40, -0.45, 1.0), 12, 0.55),
+    ((0.0, -0.95, 0.35), 22, 1.1),
+    ((0.9, 0.2, 0.2), 20, 0.8),
+    ((-0.8, 0.4, -0.2), 18, -0.5),
+]
+
+
 def build_reference_planet():
-    """A plain grass Planet for the reference scene. Level Planets are baked from Relief data."""
-    return join("Grass_ReferencePlanet", [ico("grass_mid", radius=10.0, subdivisions=5)])
-
-
-def build_relief_hill():
-    """Decorative Relief: a soft mound a shade lighter than the ground. Sunk so it grows out of the ground."""
-    mound = sphere("grass_light", radius=1.0, segments=28, rings=14, location=(0, 0, -0.35), scale=(2.6, 2.6, 1.25))
-    return join("Grass_ReliefHill", [mound])
+    """A rolling grass Planet for the reference scene, radius 10. Level Planets are baked from Relief data (#44)."""
+    planet = ico("soil", radius=10.0, subdivisions=6)
+    hills = [(Vector(d).normalized(), math.radians(r), h) for d, r, h in REFERENCE_RELIEF]
+    for vertex in planet.data.vertices:
+        direction = vertex.co.normalized()
+        height = 0.0
+        for centre, radius, amount in hills:
+            t = direction.angle(centre) / radius
+            if t < 1.0:
+                height += amount * (1.0 - t * t) ** 2
+        vertex.co = direction * (10.0 + height)
+    planet.data.update()
+    return join("Grass_ReferencePlanet", [planet])
 
 
 def build_relief_ridge():
@@ -274,10 +435,10 @@ def main():
 
     write_palette_png(os.path.join(grass, "Grass_Palette.png"))
     print("[grass_kit] Grass_Palette.png written")
+    write_patch_layout(os.path.join(grass, "Shaders", "GrassPatches.hlsl"))
 
     builders = [
         (build_reference_planet, grass),
-        (build_relief_hill, grass),
         (build_relief_ridge, grass),
         (lambda: build_flower("Grass_FlowerPink", "petal_pink"), grass),
         (lambda: build_flower("Grass_FlowerYellow", "petal_yellow"), grass),
