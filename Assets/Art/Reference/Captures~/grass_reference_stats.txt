@@ -1,9 +1,11 @@
 Resolution: 1170 x 2532 (iPhone 12, portrait)
 GPU: NVIDIA GeForce RTX 3060 (Direct3D12)
-Frame time (camera render, 300 frames): 1.48 ms = 676 fps
-Renderers: 18; unique meshes: 9; materials: 4; shaders: 1
-Triangles in the scene (one pass): 82440; draw passes (toon + outline): 36
+Frame time (camera render, 300 frames): 1.73 ms = 578 fps
+Renderers: 22 (5 skinned); unique meshes: 9; materials: 5; shaders: 1
+Triangles in the scene (one pass): 129652; draw passes (toon + outline): 43
+  Skinned mesh Player_Body: 5692 triangles, 23 bones, 2916 vertices
   M_Grass_Blocking: outline on, width 0.100
   M_Grass_Ground: outline off
   M_Grass_PlanetBlocking: outline on, width 0.100
   M_Grass_Props: outline on, width 0.045
+  M_Player_Default: outline on, width 0.030
