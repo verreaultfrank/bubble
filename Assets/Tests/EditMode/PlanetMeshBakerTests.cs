@@ -1,7 +1,10 @@
+using System.IO;
+using System.Text;
 using Bubbling.Editor.Levels;
 using Bubbling.Simulation.Levels;
 using Bubbling.Simulation.Planets;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace Bubbling.Tests.EditMode
@@ -67,6 +70,44 @@ namespace Bubbling.Tests.EditMode
 
             Object.DestroyImmediate(mesh);
             Object.DestroyImmediate(definition);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void PlanetMeshAsset_IsBinary_AndKeepsItsMeshIdOnRebake()
+        {
+            const string Folder = "Assets/PlanetMeshBakerTestTemp";
+            AssetDatabase.DeleteAsset(Folder);
+            AssetDatabase.CreateFolder("Assets", "PlanetMeshBakerTestTemp");
+            try
+            {
+                LevelDefinition definition = LevelFixtures.WithRelief(
+                    LevelFixtures.MakeDefinition(PlanetRadiusStep.Small),
+                    new ReliefFeature(ReliefShape.Hill, 30f, 0f, 0f, 0f, 6f, 2f, false));
+                AssetDatabase.CreateAsset(definition, Folder + "/Baked.asset");
+
+                Mesh first = PlanetMeshBaker.BakeAsset(definition);
+                string path = PlanetMeshBaker.AssetPath(definition);
+                Assert.That(path, Is.EqualTo(Folder + "/Baked_Planet.asset"));
+                Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(first, out string guid, out long fileId), Is.True);
+                Mesh second = PlanetMeshBaker.BakeAsset(definition);
+                Assert.That(AssetDatabase.TryGetGUIDAndLocalFileIdentifier(second, out string guidAgain, out long fileIdAgain), Is.True);
+
+                Assert.That(AssetDatabase.GetMainAssetTypeAtPath(path).Name, Is.EqualTo("BakedPlanetMesh"));
+                Assert.That(AssetDatabase.LoadAssetAtPath<Mesh>(path), Is.SameAs(second));
+                Assert.That((guidAgain, fileIdAgain), Is.EqualTo((guid, fileId)), "scenes keep their reference to the Mesh");
+                byte[] head = new byte[5];
+                using (FileStream file = File.OpenRead(path))
+                {
+                    file.Read(head, 0, head.Length);
+                }
+
+                Assert.That(Encoding.ASCII.GetString(head), Is.Not.EqualTo("%YAML"), "ADR 0009: the Planet mesh file is binary");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(Folder);
+            }
         }
 
         [Test]

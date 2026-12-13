@@ -293,6 +293,87 @@ namespace Bubbling.Tests.EditMode
             Assert.That(LevelValidator.ValidateProject(definitions, new[] { Scene("Assets/Levels/Test/Sandbox.unity", "t1") }), Is.Empty);
         }
 
+        [Test]
+        [Category("PrePush")]
+        public void Level_WithEnvironmentNone_FailsCampaignId()
+        {
+            LevelDefinition definition = LevelFixtures.WithId(Make(PlanetRadiusStep.Medium, Spawn(_baseline, BubbleSize.Giant, 90f, BubbleSpeedStep.Normal)), Environment.None, 6);
+
+            AssertFailsOnly(Content(definition), LevelCheck.CampaignId);
+        }
+
+        [TestCase(0)]
+        [TestCase(7)]
+        [Category("PrePush")]
+        public void Level_WithANumberOutside1To6_FailsCampaignId(int number)
+        {
+            LevelDefinition definition = LevelFixtures.WithId(Make(PlanetRadiusStep.Medium, Spawn(_baseline, BubbleSize.Giant, 90f, BubbleSpeedStep.Normal)), Environment.Grass, number);
+
+            List<LevelValidationFailure> failures = Content(definition);
+
+            AssertFailsOnly(failures, LevelCheck.CampaignId);
+            Assert.That(failures[0].Message, Does.Contain("number is " + number));
+        }
+
+        [TestCase(Environment.Grass, 1)]
+        [TestCase(Environment.Final, 6)]
+        [Category("PrePush")]
+        public void Level_WithACampaignId_PassesCampaignId(Environment environment, int number)
+        {
+            LevelDefinition definition = LevelFixtures.WithId(Make(PlanetRadiusStep.Medium, Spawn(_baseline, BubbleSize.Giant, 90f, BubbleSpeedStep.Normal)), environment, number);
+
+            Assert.That(Content(definition), Is.Empty);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void TwoLevels_WithTheSameLevelId_FailCampaignId_NamingTheFirst()
+        {
+            var definitions = new[]
+            {
+                new LevelDefinitionEntry("Assets/Levels/Grass/Grass5.asset", "g5", WithId(Environment.Grass, 5)),
+                new LevelDefinitionEntry("Assets/Levels/Grass/Grass6.asset", "g6", WithId(Environment.Grass, 5)),
+            };
+
+            List<LevelValidationFailure> failures = LevelValidator.ValidateProject(definitions, new[] { Scene("Assets/Levels/Grass/Grass5.unity", "g5"), Scene("Assets/Levels/Grass/Grass6.unity", "g6") });
+
+            AssertFailsOnly(failures, LevelCheck.CampaignId);
+            Assert.That(failures.Count, Is.EqualTo(1), "only the second Level is reported");
+            Assert.That(failures[0].Path, Is.EqualTo("Assets/Levels/Grass/Grass6.asset"));
+            Assert.That(failures[0].Message, Does.Contain("Grass 5").And.Contain("Assets/Levels/Grass/Grass5.asset"));
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void Levels_WithTheSameNumberInDifferentEnvironments_HaveTheirOwnIds()
+        {
+            var definitions = new[]
+            {
+                new LevelDefinitionEntry("Assets/Levels/Grass/Grass1.asset", "g1", WithId(Environment.Grass, 1)),
+                new LevelDefinitionEntry("Assets/Levels/Earth/Earth1.asset", "e1", WithId(Environment.Earth, 1)),
+            };
+
+            var failures = new List<LevelValidationFailure>();
+            LevelValidator.CheckUniqueIds(definitions, failures);
+
+            Assert.That(failures, Is.Empty);
+        }
+
+        [Test]
+        [Category("PrePush")]
+        public void TestLevels_WithEnvironmentNone_SkipTheCampaignIdCheck()
+        {
+            var definitions = new[]
+            {
+                new LevelDefinitionEntry("Assets/Levels/Test/SandboxA.asset", "t1", WithId(Environment.None, 0)),
+                new LevelDefinitionEntry("Assets/Levels/Test/SandboxB.asset", "t2", WithId(Environment.None, 0)),
+            };
+
+            List<LevelValidationFailure> failures = LevelValidator.ValidateProject(definitions, new[] { Scene("Assets/Levels/Test/SandboxA.unity", "t1"), Scene("Assets/Levels/Test/SandboxB.unity", "t2") });
+
+            Assert.That(failures, Is.Empty);
+        }
+
         private static int FirstPlayerHitTick(LevelDefinition definition)
         {
             var simulation = new LevelSimulation(definition);
@@ -360,12 +441,18 @@ namespace Bubbling.Tests.EditMode
             return new LevelFixtures.Spawn(kind, size, arcDegrees, 0f, 90f, speedStep);
         }
 
-        // A Grass 6 Fast-run target, so only the check under test fails.
+        // Grass 6's id and Fast-run target, so only the check under test fails.
         private LevelDefinition Make(PlanetRadiusStep step, params LevelFixtures.Spawn[] spawns)
         {
-            LevelDefinition definition = LevelFixtures.WithFastRunTarget(LevelFixtures.MakeDefinition(step, spawns), 60);
+            LevelDefinition definition = LevelFixtures.WithId(LevelFixtures.WithFastRunTarget(LevelFixtures.MakeDefinition(step, spawns), 60), Environment.Grass, 6);
             _created.Add(definition);
             return definition;
+        }
+
+        // A valid Grass-style Level with the given id.
+        private LevelDefinition WithId(Environment environment, int number)
+        {
+            return LevelFixtures.WithId(Make(PlanetRadiusStep.Medium, Spawn(_baseline, BubbleSize.Giant, 90f, BubbleSpeedStep.Normal)), environment, number);
         }
 
         private BubbleKind MakeKind(params float[] apex)

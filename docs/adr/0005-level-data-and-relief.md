@@ -1,6 +1,6 @@
 # 0005: Level data in LevelDefinition assets; Relief as analytic features
 
-**Status:** Accepted (grilling #14, 2026-12-10)
+**Status:** Accepted (grilling #14, 2026-12-10). ADR 0009 adds how the baked Planet mesh is stored: binary, in Git LFS.
 
 ## Context
 

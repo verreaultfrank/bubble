@@ -10,7 +10,7 @@ Decided in the grilling session for issue #14. The Technical Director owns this 
 | Rendering | URP, mobile Forward renderer, one shared hand-written toon shader (`Bubbling/Toon`) with an inverted-hull outline pass, no real-time shadows | 0003, 0008 |
 | Input | Input System package with EnhancedTouch; old Input Manager off | 0004 |
 | Gameplay | Our own fixed-tick Simulation in pure C#; no PhysX for gameplay | 0002 |
-| Level data | One `LevelDefinition` ScriptableObject per Level; Relief as analytic features | 0005 |
+| Level data | One `LevelDefinition` ScriptableObject per Level; Relief as analytic features; baked Planet meshes binary in Git LFS | 0005, 0009 |
 | Data assets | Gameplay data asset types (`LevelDefinition`, `BubbleKind`) live in the Simulation assembly | 0007 |
 | Packages | Unity first-party plus Unity IAP; anything else needs an ADR | 0006 |
 | Starting point | Legacy prototype tagged `legacy-prototype` and removed | 0001 |
@@ -30,7 +30,7 @@ Assets/
   Levels/
     Grass/          Grass1.unity + Grass1.asset (LevelDefinition), ...
     ...
-    Test/           dev test Levels (WalkTest.unity + WalkTest.asset), placeholder materials; never in the build list
+    Test/           dev test Levels (WalkTest.unity + WalkTest.asset), placeholder materials; never in the committed build list
   Scenes/           Boot.unity, PlanetMap.unity
   Settings/
     Rendering/      MobileForward.asset (URP asset) + MobileForward_Renderer.asset
@@ -87,11 +87,11 @@ New Environments add data plus small classes, never a central switch.
 ## Levels
 
 - Every Level is its own scene with its own Planet (#12), paired with one `LevelDefinition` in the same folder.
-- Dev test Levels (walk tests, feature sandboxes) go in `Assets/Levels/Test/`, paired the same way. They are never in the build list, and the Level validator skips them for content rules (Bubbles, winnable Loadout) but still checks the scene and asset are paired.
+- Dev test Levels (walk tests, feature sandboxes) go in `Assets/Levels/Test/`, paired the same way. They are never in the committed build list (only a Development build adds them, see Dev overlay), and the Level validator skips them for content rules (Bubbles, winnable Loadout) but still checks the scene and asset are paired.
 - The scene holds art only, plus one `LevelEntry` component referencing its `LevelDefinition`.
 - Relief: a list of features in the `LevelDefinition` (hill, ridge along an arc, valley, crater), each with position, size, height and a `blocking` flag. An Editor tool bakes the Planet mesh from them; the Environment kit gives blocking features a distinct look.
-- **Planet mesh bake** (`Bubbling.Editor.Levels.PlanetMeshBaker`): **Bubbling > Bake Planet Mesh** bakes the open Level scene, **Bubbling > Bake Planet Meshes of All Levels With Relief** every Level scene whose definition has features (also `-executeMethod` in batchmode). It writes `<Level>_Planet.asset` next to the `LevelDefinition` and puts it on the scene's Planet. The mesh is in the unit-diameter space of Unity's sphere, so `PlanetView` still scales it by twice the Planet radius. Submesh 0 is ground, submesh 1 is blocking Relief: material slot 1 takes the blocking look. Re-bake after changing features; the Simulation never reads the mesh.
-- **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, no Bubble touching a still player in the first 8 s, a Loadout that allows a win, and that each scene and asset are paired.
+- **Planet mesh bake** (`Bubbling.Editor.Levels.PlanetMeshBaker`): **Bubbling > Bake Planet Mesh** bakes the open Level scene, **Bubbling > Bake Planet Meshes of All Levels With Relief** every Level scene whose definition has features (also `-executeMethod` in batchmode). It writes `<Level>_Planet.asset` next to the `LevelDefinition` and puts its Mesh on the scene's Planet. The file is binary and in Git LFS (ADR 0009): a `BakedPlanetMesh` container with the Mesh as a sub-asset, 64 cells per cube face edge (49,152 triangles); a rebake keeps the Mesh's GUID and file ID. The mesh is in the unit-diameter space of Unity's sphere, so `PlanetView` still scales it by twice the Planet radius. Submesh 0 is ground, submesh 1 is blocking Relief: material slot 1 takes the blocking look. Re-bake after changing features; the Simulation never reads the mesh.
+- **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, no Bubble touching a still player in the first 8 s, a Loadout that allows a win, a campaign Environment and Level number 1 to 6 that no other `LevelDefinition` shares (test Levels keep Environment None and skip it), and that each scene and asset are paired.
 
 ## Scene flow and services
 
@@ -133,5 +133,5 @@ A debug overlay (level select, pop all, slow motion, tick counter, FPS), compile
 
 - `DevOverlay` (`Bubbling.Game.Dev`) is IMGUI. It creates itself the first time a `LevelEntry` attaches and lives on with Boot. `LevelEntry` exposes the attempt, a `DevSlowMotion` that scales the frame time fed to `TickAccumulator`, and pop all, all inside the same `#if`.
 - Testable parts sit in `Bubbling.Simulation.Dev`: `DevCommands.PopAll` (pops Bubble 0 until the Level is cleared) and `DevSlowMotion`.
-- Level select reads `DevLevelList.cs`, generated by `DevLevelListWriter` (Editor) from every scene under `Assets/Levels/`, because a Development build has no AssetDatabase. It is rewritten when a Level scene is added, moved or deleted (menu: Bubbling > Dev > Refresh Level list), and a PrePush test fails if it is out of step. Loading a Level in a Development build also needs the scene in the build list.
+- Level select reads `DevLevelList.cs`, generated by `DevLevelListWriter` (Editor) from every scene under `Assets/Levels/`, because a Development build has no AssetDatabase. It is rewritten when a Level scene is added, moved or deleted (menu: Bubbling > Dev > Refresh Level list), and a PrePush test fails if it is out of step. Loading a Level in a build also needs the scene in the build list: `BuildScenes` (`Bubbling.Editor.Build`) registers the Editor's build handler, and a Development build gets the committed list (Boot, the Planet map, the campaign Levels) plus every test Level under `Assets/Levels/Test/`. `EditorBuildSettings.asset` is never changed, and a store build ships only the committed list. A PrePush test checks the committed list. A scripted `BuildPipeline.BuildPlayer` call (the GameCI store build) skips the handler, so it never gets the test Levels.
 - `ReleaseBuildTests` compiles the player scripts with and without `DevelopmentBuild` and checks that no overlay type name is in the release assemblies.
