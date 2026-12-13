@@ -85,24 +85,45 @@ namespace Bubbling.Editor.Levels
             return mesh;
         }
 
-        /// <summary>Bakes a Level's Planet mesh into the mesh asset next to its LevelDefinition, keeping the asset's GUID when it already exists.</summary>
+        /// <summary>The path of a Level's baked Planet mesh file: <c>&lt;Level&gt;_Planet.asset</c> next to its LevelDefinition.</summary>
+        public static string AssetPath(LevelDefinition definition)
+        {
+            return Path.ChangeExtension(AssetDatabase.GetAssetPath(definition), null) + MeshSuffix;
+        }
+
+        /// <summary>
+        /// Bakes a Level's Planet mesh into the binary <see cref="BakedPlanetMesh"/> file next to its LevelDefinition (ADR 0009), keeping the
+        /// file's GUID and the Mesh's file ID when it already exists. A text-YAML Mesh from before ADR 0009 is replaced.
+        /// </summary>
         public static Mesh BakeAsset(LevelDefinition definition)
         {
-            string definitionPath = AssetDatabase.GetAssetPath(definition);
-            string path = Path.ChangeExtension(definitionPath, null) + MeshSuffix;
+            string path = AssetPath(definition);
             Mesh baked = Build(definition);
-            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (existing == null)
+            var container = AssetDatabase.LoadMainAssetAtPath(path) as BakedPlanetMesh;
+            if (container != null && container.Mesh != null)
             {
-                AssetDatabase.CreateAsset(baked, path);
-                return baked;
+                Mesh existing = container.Mesh;
+                EditorUtility.CopySerialized(baked, existing);
+                Object.DestroyImmediate(baked);
+                EditorUtility.SetDirty(existing);
+                AssetDatabase.SaveAssets();
+                return existing;
             }
 
-            EditorUtility.CopySerialized(baked, existing);
-            Object.DestroyImmediate(baked);
-            EditorUtility.SetDirty(existing);
+            if (AssetDatabase.LoadMainAssetAtPath(path) != null)
+            {
+                AssetDatabase.DeleteAsset(path);
+            }
+
+            container = ScriptableObject.CreateInstance<BakedPlanetMesh>();
+            container.name = baked.name;
+            AssetDatabase.CreateAsset(container, path);
+            AssetDatabase.AddObjectToAsset(baked, container);
+            var serialized = new SerializedObject(container);
+            serialized.FindProperty("_mesh").objectReferenceValue = baked;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
             AssetDatabase.SaveAssets();
-            return existing;
+            return baked;
         }
 
         /// <summary>Bakes the open Level scene's Planet mesh and puts it on the scene's Planet, with a second material slot for blocking Relief.</summary>
