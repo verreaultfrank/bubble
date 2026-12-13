@@ -68,9 +68,10 @@ The Handoff comment on the issue links to the PR and repeats only the Assumption
 A committed git `pre-push` hook in `tools/githooks/pre-push`, turned on with `git config core.hooksPath tools/githooks` (research #6).
 
 1. **Docs-only skip:** if every changed file is under `docs/`, `.github/` or `.claude/`, or is a `*.md` file, the hook passes without starting Unity.
-2. **Compile:** Unity 6000.3.30f1 in batchmode (`-batchmode -nographics`). A compile error exits with 1 and fails the push.
-3. **Tests:** `-runTests -testPlatform EditMode -testCategory PrePush`, never with `-quit`. The hook parses the NUnit results XML and fails on any failure, or when the XML is missing.
-4. **Level validator:** EditMode tests in the same `PrePush` category that check every `LevelDefinition`, once the validator exists.
+2. **LFS pointers:** before Unity starts, the hook fails if `git lfs ls-files` shows any Git LFS file still as a pointer instead of its binary (#141). Run `git lfs pull` and push again.
+3. **Compile:** Unity 6000.3.30f1 in batchmode (`-batchmode -nographics`). A compile error exits with 1 and fails the push.
+4. **Tests:** `-runTests -testPlatform EditMode -testCategory PrePush`, never with `-quit`. The hook parses the NUnit results XML and fails on any failure, or when the XML is missing.
+5. **Level validator:** EditMode tests in the same `PrePush` category that check every `LevelDefinition`, once the validator exists.
 
 - **Time budget:** under 2 minutes with a warm Library. If the Gate goes over, the QA Engineer files a Ticket to trim it.
 - **Editor open:** batchmode can't open a project the Editor already has open, so the hook fails with "close Unity and push again". The agent tells the Client in one line and waits. It never skips the Gate.
@@ -88,6 +89,7 @@ Owners: the Release Engineer owns `tools/githooks/` and `.gitattributes`. The Te
 
 - Only one session that touches Unity runs at a time, in the main checkout. Unity opens a project only once, and each worktree would need its own `Library/`.
 - Docs-only sessions may run alongside it in their own worktrees, or in cloud sessions.
+- **New worktree or clone:** run `git lfs pull` before you open it in Unity or run the Gate. A checkout without LFS has pointer files in place of the binaries, and Unity imports them and rewrites their `.meta` files (it stripped `Player.fbx.meta` of its animation clips, #141). If that happens, `git checkout -- <file>.meta` and pull LFS; never commit the rewritten `.meta`.
 
 ## Definition of done
 

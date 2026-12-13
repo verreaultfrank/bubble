@@ -4,9 +4,10 @@
 #
 # 1. Hands the push to Git LFS (core.hooksPath replaces .git/hooks, where `git lfs install` put its hook).
 # 2. Skips Unity when every changed file is under docs/, .github/ or .claude/, or is a *.md file.
-# 3. Otherwise runs the EditMode PrePush tests in Unity batchmode (no -quit), parses the NUnit XML,
+# 3. Fails when any Git LFS file is still a pointer (run `git lfs pull`), before Unity starts.
+# 4. Otherwise runs the EditMode PrePush tests in Unity batchmode (no -quit), parses the NUnit XML,
 #    and fails on a compile error, a failing test or a missing XML.
-# 4. Prints one summary line starting with "Gate:" for the PR's Gate section.
+# 5. Prints one summary line starting with "Gate:" for the PR's Gate section.
 #
 # Env overrides: UNITY_PATH (path to the Unity executable), GATE_REMOTE_BASE (ref to diff new branches against).
 # Never bypass it with --no-verify.
@@ -105,7 +106,22 @@ if [ "$unknown_range" -eq 0 ]; then
     fi
 fi
 
-# --- 3. Find Unity ------------------------------------------------------------
+# --- 3. Git LFS pointer files (#141) ------------------------------------------
+# A checkout made without LFS (a new worktree, GIT_LFS_SKIP_SMUDGE=1) has small text pointers
+# in place of the binaries. Unity would import them and rewrite their .meta files (it stripped
+# Player.fbx.meta of its clips), so stop before Unity starts.
+# `git lfs ls-files` marks a real file with "*" and a pointer with "-" after the OID.
+if command -v git-lfs >/dev/null 2>&1; then
+    pointers=$(git lfs ls-files 2>/dev/null | tr -d '\r' | sed -n 's/^[0-9a-f]* - //p')
+    if [ -n "$pointers" ]; then
+        n=$(printf '%s\n' "$pointers" | wc -l | tr -d ' ')
+        printf '%s\n' "$pointers" | head -n 10 | sed 's/^/  pointer: /' >&2
+        summary "Gate: FAIL, $n Git LFS pointer file(s) instead of binaries: run 'git lfs pull' and push again"
+        exit 1
+    fi
+fi
+
+# --- 4. Find Unity ------------------------------------------------------------
 version=$(sed -n 's/^m_EditorVersion: *//p' ProjectSettings/ProjectVersion.txt 2>/dev/null | tr -d '\r')
 [ -n "$version" ] || version=6000.3.30f1
 
@@ -128,7 +144,7 @@ if [ ! -f "$unity" ]; then
     exit 1
 fi
 
-# --- 4. Fail fast when the Editor has the project open ------------------------
+# --- 5. Fail fast when the Editor has the project open ------------------------
 editor_open() {
     lock="Temp/UnityLockfile"
     if [ "$windows" -eq 1 ]; then
@@ -145,7 +161,7 @@ if editor_open; then
     exit 1
 fi
 
-# --- 5. Run the PrePush tests -------------------------------------------------
+# --- 6. Run the PrePush tests -------------------------------------------------
 mkdir -p Logs
 xml="$root/Logs/prepush-results.xml"   # Logs/, not Temp/: Unity clears Temp/ when it exits
 log="$root/Logs/prepush.log"
