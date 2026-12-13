@@ -10,7 +10,7 @@ namespace Bubbling.Art.Editor
     /// <summary>
     /// Rebuilds the Grass kit's Unity side (Tickets #49, #128) from the files tools/blender/grass_kit.py writes:
     /// the kit materials, one prefab per mesh, and the reference scene that shows every kit piece, on the Reference
-    /// Planet and on a Planet baked from Relief by #44.
+    /// Planet and on a Planet baked from Relief by #44, with the player (#50, PlayerBuilder) and a line-up of its clips.
     /// Menu: Bubbling > Art > Rebuild Grass Kit. Batchmode: -executeMethod Bubbling.Art.Editor.GrassKitBuilder.Build
     /// </summary>
     public static class GrassKitBuilder
@@ -29,6 +29,9 @@ namespace Bubbling.Art.Editor
         /// <summary>The baked Planet's radius (ReliefTest is a Large Planet) and where it sits in the reference scene.</summary>
         public const float BakedPlanetRadius = 30f;
         public static readonly Vector3 BakedPlanetOrigin = new Vector3(200f, 0f, 0f);
+
+        /// <summary>Where the second Reference Planet that holds the player's clip line-up (#50) sits.</summary>
+        public static readonly Vector3 LineUpOrigin = new Vector3(-200f, 0f, 0f);
 
         // Palette swatch indices (row * 8 + column), as in PALETTE of tools/blender/grass_kit.py.
         private const int GrassLight = 0;
@@ -101,6 +104,10 @@ namespace Bubbling.Art.Editor
                 ["Grass_Mushroom"] = SavePrefab("Grass_Mushroom", GrassFolder, props),
                 ["Ref_Player"] = SavePrefab("Ref_Player", ReferenceFolder, props),
             };
+
+            // The player (#50) stands in for Ref_Player once PlayerBuilder has made it.
+            GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerBuilder.PrefabPath);
+            prefabs["Player"] = player != null ? player : prefabs["Ref_Player"];
 
             BuildReferenceScene(prefabs, ground, planetBlocking);
             AssetDatabase.SaveAssets();
@@ -241,7 +248,7 @@ namespace Bubbling.Art.Editor
             Physics.SyncTransforms();
             var kit = new GameObject("Kit").transform;
             // (prefab, x, z on the tangent plane at the top of the Planet, yaw, scale)
-            Place(prefabs, kit, "Ref_Player", 0f, 0f, 180f, 1f);
+            Pose(Place(prefabs, kit, "Player", 0f, 0f, 180f, 1f), "Idle", 0f);
             Place(prefabs, kit, "Grass_ReliefRidge", -3.0f, 3.6f, 15f, 1f);
             Place(prefabs, kit, "Grass_ReliefRidge", 3.3f, -5.6f, -30f, 0.9f);
             Place(prefabs, kit, "Grass_Tree", -4.4f, 0.3f, 0f, 1f);
@@ -257,6 +264,7 @@ namespace Bubbling.Art.Editor
             Place(prefabs, kit, "Grass_Mushroom", -1.9f, -3.7f, 0f, 1f);
             Place(prefabs, kit, "Grass_Mushroom", 2.7f, -3.3f, 60f, 1.2f);
             Object.DestroyImmediate(surface);
+            BuildPlayerLineUp(prefabs);
 
             BuildBakedPlanet(prefabs, ground, planetBlocking);
 
@@ -291,7 +299,9 @@ namespace Bubbling.Art.Editor
             Physics.SyncTransforms();
             if (Physics.Raycast(BakedPlanetOrigin + (Vector3.up * BakedPlanetRadius * 2f), Vector3.down, out RaycastHit hit, BakedPlanetRadius * 2f))
             {
-                Instantiate(prefabs["Ref_Player"], planet.transform.parent, hit.point, Quaternion.AngleAxis(180f, Vector3.up)).name = "Ref_Player (baked Planet)";
+                GameObject onBaked = Instantiate(prefabs["Player"], planet.transform.parent, hit.point, Quaternion.AngleAxis(180f, Vector3.up));
+                onBaked.name = "Player (baked Planet)";
+                Pose(onBaked, "Idle", 0f);
             }
 
             Object.DestroyImmediate(surface);
@@ -310,7 +320,64 @@ namespace Bubbling.Art.Editor
             camera.enabled = false;
         }
 
-        private static void Place(IReadOnlyDictionary<string, GameObject> prefabs, Transform parent, string name, float x, float z, float yaw, float scale)
+        // The player's three clips side by side on the top of a second Reference Planet, away from the other cameras, each
+        // posed at a telling frame: Idle, Run mid-stride and Fire with the fist up. PlayerCamera looks at them (off by default).
+        private static void BuildPlayerLineUp(IReadOnlyDictionary<string, GameObject> prefabs)
+        {
+            if (AssetDatabase.GetAssetPath(prefabs["Player"]) != PlayerBuilder.PrefabPath)
+            {
+                return;
+            }
+
+            GameObject planet = Instantiate(prefabs["Grass_ReferencePlanet"], null, LineUpOrigin, Quaternion.identity);
+            planet.name = "Grass_ReferencePlanet (player line-up)";
+            var surface = planet.AddComponent<MeshCollider>();
+            Physics.SyncTransforms();
+
+            var lineUp = new GameObject("PlayerLineUp").transform;
+            (string clip, float time, float offset)[] poses = { ("Idle", 0f, -1.9f), ("Run", 0.13f, 0f), ("Fire", 0.2f, 1.9f) };
+            foreach ((string clip, float time, float offset) in poses)
+            {
+                Vector3 up = new Vector3(offset, PlanetRadius, 0f).normalized;
+                Vector3 facing = Vector3.ProjectOnPlane(Vector3.back, up).normalized;
+                GameObject instance = Instantiate(prefabs["Player"], lineUp, LineUpOrigin + (up * (SurfaceHeight(up) - 0.04f)), Quaternion.LookRotation(facing, up));
+                instance.name = $"Player ({clip})";
+                Pose(instance, clip, time);
+            }
+
+            float ground = SurfaceHeight(Vector3.up);
+            Object.DestroyImmediate(surface);
+
+            var camera = new GameObject("PlayerCamera").AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = SkyColour;
+            camera.fieldOfView = 32f;
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 60f;
+            Vector3 target = LineUpOrigin + (Vector3.up * (ground + 1.0f));
+            Vector3 position = LineUpOrigin + (Vector3.up * (ground + 2.4f)) + (Vector3.back * 9.5f);
+            camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position, Vector3.up));
+            camera.enabled = false;
+        }
+
+        // Sets a player instance to one frame of a clip, so the still reference scene shows the pose.
+        private static void Pose(GameObject player, string clip, float time)
+        {
+            if (player != null && AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(player)) == PlayerBuilder.PrefabPath)
+            {
+                PlayerBuilder.Clip(clip).SampleAnimation(player, time);
+            }
+        }
+
+        // The line-up Planet's surface radius along a direction (its MeshCollider must exist).
+        private static float SurfaceHeight(Vector3 up)
+        {
+            return Physics.Raycast(LineUpOrigin + (up * (PlanetRadius * 2f)), -up, out RaycastHit hit, PlanetRadius * 2f)
+                ? (PlanetRadius * 2f) - hit.distance
+                : PlanetRadius;
+        }
+
+        private static GameObject Place(IReadOnlyDictionary<string, GameObject> prefabs, Transform parent, string name, float x, float z, float yaw, float scale)
         {
             Vector3 up = new Vector3(x, PlanetRadius, z).normalized;
             Quaternion rotation = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.AngleAxis(yaw, Vector3.up);
@@ -322,6 +389,7 @@ namespace Bubbling.Art.Editor
 
             GameObject instance = Instantiate(prefabs[name], parent, up * (height - 0.04f), rotation);
             instance.transform.localScale = Vector3.one * scale;
+            return instance;
         }
 
         private static GameObject Instantiate(GameObject prefab, Transform parent, Vector3 position, Quaternion rotation)

@@ -11,7 +11,7 @@ using Debug = UnityEngine.Debug;
 namespace Bubbling.Art.Editor
 {
     /// <summary>
-    /// Renders the Grass reference scene at the iPhone 12 resolution (1170 x 2532, portrait), times it,
+    /// Renders the Grass reference scene (with the player's clip line-up, #50) at the iPhone 12 resolution (1170 x 2532, portrait), times it,
     /// counts what it draws and writes screenshots plus a stats file to Assets/Art/Reference/Captures~/
     /// (the ~ keeps Unity from importing them). A desktop timing is a sanity check, not a device profile.
     /// Batchmode (with graphics, no -nographics): -executeMethod Bubbling.Art.Editor.ReferenceSceneCapture.Run
@@ -40,6 +40,12 @@ namespace Bubbling.Art.Editor
             if (baked != null)
             {
                 Save(baked.GetComponent<Camera>(), Width, Height, "grass_reference_baked.png");
+            }
+
+            GameObject player = GameObject.Find("PlayerCamera");
+            if (player != null)
+            {
+                Save(player.GetComponent<Camera>(), Height, Width, "grass_reference_player.png");
             }
 
             string stats = Stats(milliseconds);
@@ -101,14 +107,17 @@ namespace Bubbling.Art.Editor
 
         private static string Stats(double milliseconds)
         {
-            MeshRenderer[] renderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
+            MeshRenderer[] meshRenderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
+            SkinnedMeshRenderer[] skinned = Object.FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None);
+            var renderers = meshRenderers.Select(r => (renderer: (Renderer)r, mesh: r.GetComponent<MeshFilter>().sharedMesh))
+                .Concat(skinned.Select(r => (renderer: (Renderer)r, mesh: r.sharedMesh)))
+                .ToArray();
             var materials = new HashSet<Material>();
             var meshes = new HashSet<Mesh>();
             long triangles = 0;
             int passes = 0;
-            foreach (MeshRenderer renderer in renderers)
+            foreach ((Renderer renderer, Mesh mesh) in renderers)
             {
-                Mesh mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
                 meshes.Add(mesh);
                 triangles += mesh.triangles.Length / 3;
                 foreach (Material material in renderer.sharedMaterials)
@@ -122,8 +131,13 @@ namespace Bubbling.Art.Editor
             text.AppendLine($"Resolution: {Width} x {Height} (iPhone 12, portrait)");
             text.AppendLine($"GPU: {SystemInfo.graphicsDeviceName} ({SystemInfo.graphicsDeviceType})");
             text.AppendLine($"Frame time (camera render, {TimedFrames} frames): {milliseconds:F2} ms = {1000.0 / milliseconds:F0} fps");
-            text.AppendLine($"Renderers: {renderers.Length}; unique meshes: {meshes.Count}; materials: {materials.Count}; shaders: {materials.Select(m => m.shader).Distinct().Count()}");
+            text.AppendLine($"Renderers: {renderers.Length} ({skinned.Length} skinned); unique meshes: {meshes.Count}; materials: {materials.Count}; shaders: {materials.Select(m => m.shader).Distinct().Count()}");
             text.AppendLine($"Triangles in the scene (one pass): {triangles}; draw passes (toon + outline): {passes}");
+            foreach (SkinnedMeshRenderer renderer in skinned.Where(r => r.sharedMesh != null).GroupBy(r => r.sharedMesh).Select(g => g.First()))
+            {
+                text.AppendLine($"  Skinned mesh {renderer.sharedMesh.name}: {renderer.sharedMesh.triangles.Length / 3} triangles, {renderer.bones.Length} bones, {renderer.sharedMesh.vertexCount} vertices");
+            }
+
             foreach (Material material in materials.OrderBy(m => m.name))
             {
                 text.AppendLine($"  {material.name}: outline {(material.GetShaderPassEnabled("SRPDefaultUnlit") ? $"on, width {material.GetFloat("_OutlineWidth"):F3}" : "off")}");
