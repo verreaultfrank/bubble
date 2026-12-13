@@ -10,7 +10,7 @@ Decided in the grilling session for issue #14. The Technical Director owns this 
 | Rendering | URP, mobile Forward renderer, one shared hand-written toon shader (`Bubbling/Toon`) with an inverted-hull outline pass, no real-time shadows | 0003, 0008 |
 | Input | Input System package with EnhancedTouch; old Input Manager off | 0004 |
 | Gameplay | Our own fixed-tick Simulation in pure C#; no PhysX for gameplay | 0002 |
-| Level data | One `LevelDefinition` ScriptableObject per Level; Relief as analytic features | 0005 |
+| Level data | One `LevelDefinition` ScriptableObject per Level; Relief as analytic features; baked Planet meshes binary in Git LFS | 0005, 0009 |
 | Data assets | Gameplay data asset types (`LevelDefinition`, `BubbleKind`) live in the Simulation assembly | 0007 |
 | Packages | Unity first-party plus Unity IAP; anything else needs an ADR | 0006 |
 | Starting point | Legacy prototype tagged `legacy-prototype` and removed | 0001 |
@@ -90,7 +90,7 @@ New Environments add data plus small classes, never a central switch.
 - Dev test Levels (walk tests, feature sandboxes) go in `Assets/Levels/Test/`, paired the same way. They are never in the build list, and the Level validator skips them for content rules (Bubbles, winnable Loadout) but still checks the scene and asset are paired.
 - The scene holds art only, plus one `LevelEntry` component referencing its `LevelDefinition`.
 - Relief: a list of features in the `LevelDefinition` (hill, ridge along an arc, valley, crater), each with position, size, height and a `blocking` flag. An Editor tool bakes the Planet mesh from them; the Environment kit gives blocking features a distinct look.
-- **Planet mesh bake** (`Bubbling.Editor.Levels.PlanetMeshBaker`): **Bubbling > Bake Planet Mesh** bakes the open Level scene, **Bubbling > Bake Planet Meshes of All Levels With Relief** every Level scene whose definition has features (also `-executeMethod` in batchmode). It writes `<Level>_Planet.asset` next to the `LevelDefinition` and puts it on the scene's Planet. The mesh is in the unit-diameter space of Unity's sphere, so `PlanetView` still scales it by twice the Planet radius. Submesh 0 is ground, submesh 1 is blocking Relief: material slot 1 takes the blocking look. Re-bake after changing features; the Simulation never reads the mesh.
+- **Planet mesh bake** (`Bubbling.Editor.Levels.PlanetMeshBaker`): **Bubbling > Bake Planet Mesh** bakes the open Level scene, **Bubbling > Bake Planet Meshes of All Levels With Relief** every Level scene whose definition has features (also `-executeMethod` in batchmode). It writes `<Level>_Planet.asset` next to the `LevelDefinition` and puts its Mesh on the scene's Planet. The file is binary and in Git LFS (ADR 0009): a `BakedPlanetMesh` container with the Mesh as a sub-asset, 64 cells per cube face edge (49,152 triangles); a rebake keeps the Mesh's GUID and file ID. The mesh is in the unit-diameter space of Unity's sphere, so `PlanetView` still scales it by twice the Planet radius. Submesh 0 is ground, submesh 1 is blocking Relief: material slot 1 takes the blocking look. Re-bake after changing features; the Simulation never reads the mesh.
 - **Level validator:** Simulation logic, run as a PrePush test over every `LevelDefinition` and from an Editor menu. It checks at least: a finite number of Bubbles (counting splits), spawns clear of the player start, no Bubble touching a still player in the first 8 s, a Loadout that allows a win, and that each scene and asset are paired.
 
 ## Scene flow and services
