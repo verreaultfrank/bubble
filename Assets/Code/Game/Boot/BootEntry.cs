@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Bubbling.Game.Audio;
+using Bubbling.Platform.Quality;
 using Bubbling.Platform.Saves;
 using Bubbling.Platform.Scenes;
 using UnityEngine;
@@ -23,6 +24,8 @@ namespace Bubbling.Game.Boot
         private void Awake()
         {
             EnhancedTouchSupport.Enable();
+            // Phones default to 30 fps; Standard asks for 60. A saved Battery saver setting picks the tier once it exists (#143).
+            QualityTiers.Apply(QualityTier.Standard);
 
             var sceneLoader = new SceneLoader(new UnitySceneOperations());
             sceneLoader.SceneLoaded += OnSceneLoaded;
