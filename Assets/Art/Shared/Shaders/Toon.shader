@@ -8,6 +8,8 @@
 //                            Grass patches (_GRASS_PATCHES): patches of grass drawn from a field over the Planet's directions
 //                            (Assets/Art/Grass/Shaders/GrassPatches.hlsl, written by tools/blender/grass_kit.py), so they
 //                            drape over any Planet mesh and its Relief. Bare ground between them is the surface swatch.
+//                            Gloss (#51): a crisp toon highlight from the main light, for the rubber Bubble (strength 0: none).
+//                            Flash (#51): lerps the lit colour to a flash colour, for the player's invulnerability blink.
 // Pass 2 (SRPDefaultUnlit):  the inverted-hull outline. Front faces culled, vertices pushed out along
 //                            the normal. Turn it off per material with Material.SetShaderPassEnabled.
 // Pass 3 (DepthOnly):        for a depth prepass, when the renderer needs one.
@@ -28,6 +30,16 @@ Shader "Bubbling/Toon"
         _ShadeSoftness ("Shade softness", Range(0.001, 0.5)) = 0.04
         _RimColor ("Rim colour", Color) = (1, 1, 1, 1)
         _RimStrength ("Rim strength", Range(0, 1)) = 0.12
+
+        [Header(Gloss highlight for rubber Bubbles)]
+        _GlossColor ("Gloss colour", Color) = (1, 1, 1, 1)
+        _GlossStrength ("Gloss strength", Range(0, 1)) = 0
+        _GlossStep ("Gloss size (N dot H)", Range(0.5, 1)) = 0.96
+        _GlossSoftness ("Gloss softness", Range(0.001, 0.1)) = 0.008
+
+        [Header(Flash for the invulnerability blink)]
+        _FlashColor ("Flash colour", Color) = (1, 1, 1, 1)
+        _FlashAmount ("Flash amount", Range(0, 1)) = 0
 
         [Header(Strata bands for blocking Relief)]
         _BandColor ("Band tint", Color) = (0.72, 0.6, 0.6, 1)
@@ -65,6 +77,12 @@ Shader "Bubbling/Toon"
             half _ShadeSoftness;
             half4 _RimColor;
             half _RimStrength;
+            half4 _GlossColor;
+            half _GlossStrength;
+            half _GlossStep;
+            half _GlossSoftness;
+            half4 _FlashColor;
+            half _FlashAmount;
             half4 _BandColor;
             half _BandStrength;
             float _BandsPerUnit;
@@ -184,6 +202,12 @@ Shader "Bubbling/Toon"
                 half rim = pow(1.0h - saturate(dot(normalWS, viewWS)), 4.0h);
                 colour += _RimColor.rgb * (rim * _RimStrength * lit);
 
+                // Gloss: a hard-edged Blinn highlight, only on the lit side.
+                half ndoth = saturate(dot(normalWS, normalize(light.direction + viewWS)));
+                half gloss = smoothstep(_GlossStep - _GlossSoftness, _GlossStep + _GlossSoftness, ndoth);
+                colour = lerp(colour, _GlossColor.rgb, gloss * lit * _GlossStrength);
+
+                colour = lerp(colour, _FlashColor.rgb, _FlashAmount);
                 return half4(colour, 1);
             }
             ENDHLSL

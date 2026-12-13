@@ -32,6 +32,10 @@ Material:
     m_Floats:
     - _BandStrength: 0.55
     - _BandsPerUnit: 2.2
+    - _FlashAmount: 0
+    - _GlossSoftness: 0.008
+    - _GlossStep: 0.96
+    - _GlossStrength: 0
     - _GrassPatches: 0
     - _OutlineWidth: 0.1
     - _PatchCoreLevel: 1.15
@@ -44,6 +48,8 @@ Material:
     m_Colors:
     - _BandColor: {r: 0.74, g: 0.62, b: 0.64, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
+    - _FlashColor: {r: 1, g: 1, b: 1, a: 1}
+    - _GlossColor: {r: 1, g: 1, b: 1, a: 1}
     - _OutlineColor: {r: 0.2, g: 0.1, b: 0.08, a: 1}
     - _PatchEdgeUV: {r: 0.3125, g: 0.0625, b: 0, a: 0}
     - _PatchUV: {r: 0.1875, g: 0.0625, b: 0.0625, a: 0.0625}
