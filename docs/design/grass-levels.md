@@ -209,3 +209,7 @@ Difficulty rises through the ladder: pops 3, 6, 6, 11, 12, 15; most Bubbles aliv
 - Every Level passes the Level validator.
 - The **Checks** lines above hold in the Editor with the dev overlay (tick counter for timings).
 - Fast-run targets: if two of three practised runs miss a target by more than 25 %, the Par time is retuned in #48 and this doc is updated in the same PR.
+
+## Level data
+
+Each Level is `Assets/Levels/Grass/Grass<n>.asset` (its `LevelDefinition`, Environment Grass, Level number n) with its scene `Grass<n>.unity` beside it, built in #48. Grass 2 and Grass 4 have Relief, so their scenes use a baked `Grass<n>_Planet.asset`; the flat Levels use Unity's sphere. The Fast-run targets above are the stored values; no practised runs have been timed yet, so they are untuned (#124 holds the timed runs).
