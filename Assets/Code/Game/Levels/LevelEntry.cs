@@ -146,6 +146,7 @@ namespace Bubbling.Game.Levels
         {
             _player.Show(_simulation.Player.Frame, _simulation.Player.Height, _simulation.PlanetRadius);
             _player.ShowInvulnerable(_simulation.InvulnerableTicksLeft);
+            _player.ResetClips();
             _camera.Snap(_simulation.Player.Frame, _simulation.PlanetRadius);
             _bubbles.Show(_simulation, 1f);
             _rope.Show(_simulation.PreviousRope, _simulation.Rope, 1f);
@@ -228,6 +229,11 @@ namespace Bubbling.Game.Levels
             {
                 _simulation.Step(new TickInput(move, _firePending));
                 _firePending = false;
+                if (PlayerClips.FiredRope(_simulation.Events))
+                {
+                    _player.Fire();
+                }
+
                 if (React(_simulation.Events))
                 {
                     break;
@@ -237,6 +243,9 @@ namespace Bubbling.Game.Levels
             TangentFrame frame = SphereMath.Interpolate(_simulation.PreviousPlayer.Frame, _simulation.Player.Frame, _accumulator.Alpha);
             _player.Show(frame, Mathf.Lerp(_simulation.PreviousPlayer.Height, _simulation.Player.Height, _accumulator.Alpha), _simulation.PlanetRadius);
             _player.ShowInvulnerable(_simulation.InvulnerableTicksLeft);
+            _player.Animate(
+                PlayerClips.WalkingSpeed(_simulation.PreviousPlayer, _simulation.Player, _accumulator.Alpha),
+                PlayerClips.AnimatorSeconds(frameSeconds, Paused || IsAttemptOver));
             _camera.Follow(frame.Up, _simulation.PlanetRadius);
             _bubbles.Show(_simulation, _accumulator.Alpha);
             _rope.Show(_simulation.PreviousRope, _simulation.Rope, _accumulator.Alpha);
