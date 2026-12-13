@@ -8,12 +8,27 @@ Every model in `Assets/Art/` is rebuilt by a script here, run headless (research
    ```
    blender -b --factory-startup -P tools/blender/grass_kit.py
    ```
-   Writes `Assets/Art/Grass/Grass_Palette.png`, `Assets/Art/Grass/Models/*.fbx` and `Assets/Art/Reference/Models/Ref_Player.fbx`.
+   Writes `Assets/Art/Grass/Grass_Palette.png`, `Assets/Art/Grass/Shaders/GrassPatches.hlsl` (the grass patch layout, #128),
+   `Assets/Art/Grass/Models/*.fbx` and `Assets/Art/Reference/Models/Ref_Player.fbx`.
 2. Materials, prefabs and the reference scene (Unity): **Bubbling > Art > Rebuild Grass Kit**, or batchmode
    `-executeMethod Bubbling.Art.Editor.GrassKitBuilder.Build`.
 3. Screenshots and stats at the iPhone 12 resolution: **Bubbling > Art > Capture Grass Reference Scene**, or batchmode
    (with graphics) `-executeMethod Bubbling.Art.Editor.ReferenceSceneCapture.Run`. Output goes to
    `Assets/Art/Reference/Captures~/`, which Unity does not import.
+
+## Grass patches (#128)
+
+The Grass ground is bare soil with patches of grass. The patches are not meshes: `M_Grass_Ground` (keyword `_GRASS_PATCHES` of
+`Bubbling/Toon`) draws them from a field over the Planet's directions, so they drape over any Planet mesh, the Reference Planet
+or a Level Planet baked by **Bubbling > Bake Planet Mesh** (#44), with no floating edges or gaps. Blocking Relief is slot 1 of a
+baked Planet and uses `M_Grass_PlanetBlocking`, so patches never cover it.
+
+- Layout: `PATCH_KINDS` (count, lobe size and lobes per patch for large, medium and small patches) and `PATCH_SEED` in
+  `grass_kit.py`. Each patch is a cluster of soft lobes; at most `PATCH_MAX_LOBES` (56) in all, because the shader loops over
+  every lobe per ground pixel. Patch sizes are angles, so they scale with the Planet.
+- Look: the swatches and field levels (edge band, core) are set in `GrassKitBuilder` (`M_Grass_Ground`).
+- A baked Planet needs no UVs: Planet materials (keyword `_PLANET_SURFACE`) take their colour from one swatch and band blocking
+  Relief by height above the Planet centre.
 
 ## Rules the scripts follow
 

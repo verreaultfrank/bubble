@@ -8,8 +8,9 @@ using UnityEngine.Rendering;
 namespace Bubbling.Art.Editor
 {
     /// <summary>
-    /// Rebuilds the Grass kit's Unity side (Ticket #49) from the files tools/blender/grass_kit.py writes:
-    /// the three kit materials, one prefab per mesh, and the reference scene that shows every kit piece.
+    /// Rebuilds the Grass kit's Unity side (Tickets #49, #128) from the files tools/blender/grass_kit.py writes:
+    /// the kit materials, one prefab per mesh, and the reference scene that shows every kit piece, on the Reference
+    /// Planet and on a Planet baked from Relief by #44.
     /// Menu: Bubbling > Art > Rebuild Grass Kit. Batchmode: -executeMethod Bubbling.Art.Editor.GrassKitBuilder.Build
     /// </summary>
     public static class GrassKitBuilder
@@ -21,6 +22,20 @@ namespace Bubbling.Art.Editor
         private const string OutlinePass = "SRPDefaultUnlit";
         private const string GrassFolder = "Assets/Art/Grass";
         private const string ReferenceFolder = "Assets/Art/Reference";
+
+        /// <summary>A Planet baked by Bubbling > Bake Planet Mesh (#44), shown in the reference scene with the kit's materials.</summary>
+        public const string BakedPlanetPath = "Assets/Levels/Test/ReliefTest_Planet.asset";
+
+        /// <summary>The baked Planet's radius (ReliefTest is a Large Planet) and where it sits in the reference scene.</summary>
+        public const float BakedPlanetRadius = 30f;
+        public static readonly Vector3 BakedPlanetOrigin = new Vector3(200f, 0f, 0f);
+
+        // Palette swatch indices (row * 8 + column), as in PALETTE of tools/blender/grass_kit.py.
+        private const int GrassLight = 0;
+        private const int GrassMid = 1;
+        private const int GrassDark = 2;
+        private const int RockLight = 8;
+        private const int Soil = 26;
 
         private static readonly Color SkyColour = new Color(0.62f, 0.84f, 0.98f);
 
@@ -34,6 +49,8 @@ namespace Bubbling.Art.Editor
                 throw new System.InvalidOperationException("Grass_Palette.png is missing: run tools/blender/grass_kit.py first.");
             }
 
+            // The Planet ground: bare soil with grass patches that follow the Planet's directions, so they drape over
+            // any Planet mesh and its Relief (#128). Works on meshes without UVs, such as a baked Planet.
             Material ground = SaveMaterial($"{GrassFolder}/Materials/M_Grass_Ground.mat", palette, material =>
             {
                 material.SetColor("_ShadeColor", new Color(0.72f, 0.8f, 0.86f));
@@ -41,6 +58,13 @@ namespace Bubbling.Art.Editor
                 material.SetFloat("_ShadeSoftness", 0.08f);
                 material.SetFloat("_RimStrength", 0f);
                 material.SetFloat("_BandStrength", 0f);
+                SetPlanetSurface(material, Soil);
+                SetKeyword(material, "_GRASS_PATCHES", "_GrassPatches", true);
+                material.SetVector("_PatchUV", Pack(Swatch(GrassMid), Swatch(GrassLight)));
+                material.SetVector("_PatchEdgeUV", Pack(Swatch(GrassDark), Vector2.zero));
+                material.SetFloat("_PatchThreshold", 0.5f);
+                material.SetFloat("_PatchEdgeWidth", 0.1f);
+                material.SetFloat("_PatchCoreLevel", 1.6f);
                 material.SetShaderPassEnabled(OutlinePass, false);
             });
 
@@ -56,24 +80,19 @@ namespace Bubbling.Art.Editor
                 material.SetShaderPassEnabled(OutlinePass, true);
             });
 
-            Material blocking = SaveMaterial($"{GrassFolder}/Materials/M_Grass_Blocking.mat", palette, material =>
+            Material blocking = SaveMaterial($"{GrassFolder}/Materials/M_Grass_Blocking.mat", palette, SetBlockingLook);
+
+            // Blocking Relief on a baked Planet (material slot 1 of #44's bake): the same rock look, coloured from one
+            // swatch and banded by height above the Planet centre, because the baked mesh has no UVs.
+            Material planetBlocking = SaveMaterial($"{GrassFolder}/Materials/M_Grass_PlanetBlocking.mat", palette, material =>
             {
-                material.SetColor("_ShadeColor", new Color(0.6f, 0.5f, 0.62f));
-                material.SetFloat("_ShadeStep", 0.1f);
-                material.SetFloat("_ShadeSoftness", 0.015f);
-                material.SetFloat("_RimStrength", 0.05f);
-                material.SetColor("_BandColor", new Color(0.74f, 0.62f, 0.64f));
-                material.SetFloat("_BandStrength", 0.55f);
-                material.SetFloat("_BandsPerUnit", 2.2f);
-                material.SetColor("_OutlineColor", new Color(0.2f, 0.1f, 0.08f));
-                material.SetFloat("_OutlineWidth", 0.1f);
-                material.SetShaderPassEnabled(OutlinePass, true);
+                SetBlockingLook(material);
+                SetPlanetSurface(material, RockLight);
             });
 
             var prefabs = new Dictionary<string, GameObject>
             {
                 ["Grass_ReferencePlanet"] = SavePrefab("Grass_ReferencePlanet", GrassFolder, ground),
-                ["Grass_ReliefHill"] = SavePrefab("Grass_ReliefHill", GrassFolder, props),
                 ["Grass_ReliefRidge"] = SavePrefab("Grass_ReliefRidge", GrassFolder, blocking),
                 ["Grass_FlowerPink"] = SavePrefab("Grass_FlowerPink", GrassFolder, props),
                 ["Grass_FlowerYellow"] = SavePrefab("Grass_FlowerYellow", GrassFolder, props),
@@ -83,9 +102,53 @@ namespace Bubbling.Art.Editor
                 ["Ref_Player"] = SavePrefab("Ref_Player", ReferenceFolder, props),
             };
 
-            BuildReferenceScene(prefabs);
+            BuildReferenceScene(prefabs, ground, planetBlocking);
             AssetDatabase.SaveAssets();
             Debug.Log("[GrassKitBuilder] Grass kit and reference scene rebuilt.");
+        }
+
+        private static void SetBlockingLook(Material material)
+        {
+            material.SetColor("_ShadeColor", new Color(0.6f, 0.5f, 0.62f));
+            material.SetFloat("_ShadeStep", 0.1f);
+            material.SetFloat("_ShadeSoftness", 0.015f);
+            material.SetFloat("_RimStrength", 0.05f);
+            material.SetColor("_BandColor", new Color(0.74f, 0.62f, 0.64f));
+            material.SetFloat("_BandStrength", 0.55f);
+            material.SetFloat("_BandsPerUnit", 2.2f);
+            material.SetColor("_OutlineColor", new Color(0.2f, 0.1f, 0.08f));
+            material.SetFloat("_OutlineWidth", 0.1f);
+            material.SetShaderPassEnabled(OutlinePass, true);
+        }
+
+        private static void SetPlanetSurface(Material material, int swatch)
+        {
+            SetKeyword(material, "_PLANET_SURFACE", "_PlanetSurface", true);
+            material.SetVector("_SurfaceUV", Pack(Swatch(swatch), Vector2.zero));
+        }
+
+        private static void SetKeyword(Material material, string keyword, string toggle, bool on)
+        {
+            material.SetFloat(toggle, on ? 1f : 0f);
+            if (on)
+            {
+                material.EnableKeyword(keyword);
+            }
+            else
+            {
+                material.DisableKeyword(keyword);
+            }
+        }
+
+        // The UV of a palette swatch's centre (8 x 8 grid, row 0 at the bottom), as swatch_uv in grass_kit.py.
+        private static Vector2 Swatch(int index)
+        {
+            return new Vector2(((index % 8) + 0.5f) / 8f, ((index / 8) + 0.5f) / 8f);
+        }
+
+        private static Vector4 Pack(Vector2 a, Vector2 b)
+        {
+            return new Vector4(a.x, a.y, b.x, b.y);
         }
 
         private static Material SaveMaterial(string path, Texture2D palette, System.Action<Material> setup)
@@ -99,6 +162,7 @@ namespace Bubbling.Art.Editor
             }
 
             material.shader = Shader.Find(ShaderName);
+            material.shaderKeywords = new string[0];
             material.SetTexture("_BaseMap", palette);
             material.SetColor("_BaseColor", Color.white);
             material.enableInstancing = true;
@@ -133,7 +197,7 @@ namespace Bubbling.Art.Editor
             return prefab;
         }
 
-        private static void BuildReferenceScene(IReadOnlyDictionary<string, GameObject> prefabs)
+        private static void BuildReferenceScene(IReadOnlyDictionary<string, GameObject> prefabs, Material ground, Material planetBlocking)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -170,16 +234,16 @@ namespace Bubbling.Art.Editor
             showcase.transform.SetPositionAndRotation(showcasePosition, Quaternion.LookRotation(new Vector3(0f, PlanetRadius + 0.6f, 0f) - showcasePosition));
             showcase.enabled = false;
 
-            Instantiate(prefabs["Grass_ReferencePlanet"], null, Vector3.zero, Quaternion.identity);
+            GameObject planet = Instantiate(prefabs["Grass_ReferencePlanet"], null, Vector3.zero, Quaternion.identity);
 
+            // The Reference Planet has rolling Relief: props stand on its surface, found by a ray down the Planet normal.
+            var surface = planet.AddComponent<MeshCollider>();
+            Physics.SyncTransforms();
             var kit = new GameObject("Kit").transform;
             // (prefab, x, z on the tangent plane at the top of the Planet, yaw, scale)
             Place(prefabs, kit, "Ref_Player", 0f, 0f, 180f, 1f);
             Place(prefabs, kit, "Grass_ReliefRidge", -3.0f, 3.6f, 15f, 1f);
             Place(prefabs, kit, "Grass_ReliefRidge", 3.3f, -5.6f, -30f, 0.9f);
-            Place(prefabs, kit, "Grass_ReliefHill", 3.0f, 3.4f, 0f, 1f);
-            Place(prefabs, kit, "Grass_ReliefHill", -3.4f, -5.2f, 40f, 0.9f);
-            Place(prefabs, kit, "Grass_ReliefHill", 0.2f, 7.6f, 0f, 1.1f);
             Place(prefabs, kit, "Grass_Tree", -4.4f, 0.3f, 0f, 1f);
             Place(prefabs, kit, "Grass_Tree", 4.6f, -1.6f, 70f, 0.85f);
             Place(prefabs, kit, "Grass_Bush", 2.1f, 0.9f, 30f, 1f);
@@ -192,16 +256,71 @@ namespace Bubbling.Art.Editor
             Place(prefabs, kit, "Grass_FlowerYellow", -0.6f, 5.0f, 0f, 1f);
             Place(prefabs, kit, "Grass_Mushroom", -1.9f, -3.7f, 0f, 1f);
             Place(prefabs, kit, "Grass_Mushroom", 2.7f, -3.3f, 60f, 1.2f);
+            Object.DestroyImmediate(surface);
+
+            BuildBakedPlanet(prefabs, ground, planetBlocking);
 
             EnsureFolder(ReferenceFolder);
             EditorSceneManager.SaveScene(scene, ScenePath);
+        }
+
+        // A Level's Planet baked from Relief by #44 (blocking Relief in slot 1), drawn with the kit's Planet materials, so the
+        // grass patches can be checked over real Relief. Its own camera looks at it low and oblique, to show the patches
+        // over the hills and up to the blocking ridge. Skipped with a warning if the bake is missing.
+        private static void BuildBakedPlanet(IReadOnlyDictionary<string, GameObject> prefabs, Material ground, Material planetBlocking)
+        {
+            Mesh baked = AssetDatabase.LoadAssetAtPath<Mesh>(BakedPlanetPath);
+            if (baked == null)
+            {
+                Debug.LogWarning($"[GrassKitBuilder] {BakedPlanetPath} is missing: the reference scene has no baked Planet. Run Bubbling > Bake Planet Mesh in ReliefTest.unity.");
+                return;
+            }
+
+            var planet = new GameObject("BakedPlanet (ReliefTest, #44)");
+            planet.transform.SetPositionAndRotation(BakedPlanetOrigin, Quaternion.identity);
+            planet.transform.localScale = Vector3.one * (BakedPlanetRadius * 2f); // as PlanetView scales the unit-diameter bake
+            planet.AddComponent<MeshFilter>().sharedMesh = baked;
+            var renderer = planet.AddComponent<MeshRenderer>();
+            renderer.sharedMaterials = new[] { ground, planetBlocking };
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.lightProbeUsage = LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+
+            var surface = planet.AddComponent<MeshCollider>();
+            Physics.SyncTransforms();
+            if (Physics.Raycast(BakedPlanetOrigin + (Vector3.up * BakedPlanetRadius * 2f), Vector3.down, out RaycastHit hit, BakedPlanetRadius * 2f))
+            {
+                Instantiate(prefabs["Ref_Player"], planet.transform.parent, hit.point, Quaternion.AngleAxis(180f, Vector3.up)).name = "Ref_Player (baked Planet)";
+            }
+
+            Object.DestroyImmediate(surface);
+
+            var camera = new GameObject("BakedPlanetCamera").AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = SkyColour;
+            camera.fieldOfView = 60f;
+            camera.nearClipPlane = 1f;
+            camera.farClipPlane = 300f;
+            // Above and behind the player start, looking ahead (+Z) over the hill to the blocking ridge (ReliefTest's bearing 0).
+            Vector3 top = BakedPlanetOrigin + (Vector3.up * BakedPlanetRadius);
+            Vector3 position = top + (Vector3.up * 42f) + (Vector3.back * 38f);
+            Vector3 target = top + (Vector3.forward * 8f);
+            camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position, Vector3.up));
+            camera.enabled = false;
         }
 
         private static void Place(IReadOnlyDictionary<string, GameObject> prefabs, Transform parent, string name, float x, float z, float yaw, float scale)
         {
             Vector3 up = new Vector3(x, PlanetRadius, z).normalized;
             Quaternion rotation = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.AngleAxis(yaw, Vector3.up);
-            GameObject instance = Instantiate(prefabs[name], parent, up * (PlanetRadius - 0.04f), rotation);
+            float height = PlanetRadius;
+            if (Physics.Raycast(up * (PlanetRadius * 2f), -up, out RaycastHit hit, PlanetRadius * 2f))
+            {
+                height = hit.distance > 0f ? (PlanetRadius * 2f) - hit.distance : PlanetRadius;
+            }
+
+            GameObject instance = Instantiate(prefabs[name], parent, up * (height - 0.04f), rotation);
             instance.transform.localScale = Vector3.one * scale;
         }
 

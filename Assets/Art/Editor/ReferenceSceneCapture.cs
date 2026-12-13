@@ -36,6 +36,11 @@ namespace Bubbling.Art.Editor
             double milliseconds = TimeFrames(gameplay, Width, Height);
             Save(gameplay, Width, Height, "grass_reference_gameplay.png");
             Save(showcase, Height, Width, "grass_reference_showcase.png");
+            GameObject baked = GameObject.Find("BakedPlanetCamera");
+            if (baked != null)
+            {
+                Save(baked.GetComponent<Camera>(), Width, Height, "grass_reference_baked.png");
+            }
 
             string stats = Stats(milliseconds);
             File.WriteAllText(Path.Combine(OutputFolder, "grass_reference_stats.txt"), stats);
