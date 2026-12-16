@@ -22,6 +22,7 @@ Decided in the grilling session for issue #14. The Technical Director owns this 
 Assets/
   Art/              3D/Technical Artist: one folder per Environment kit (Art/Grass/, Art/Earth/...), plus Art/Shared/
     Shared/Shaders/ Toon.shader (Bubbling/Toon, ADR 0008)
+    Shared/Materials/ Placeholder_Ground, _Flower, _Marker: the placeholder materials every Level scene shares until its Environment kit replaces them
     Editor/         Bubbling.Art.Editor (Editor-only): art import rules, kit builders, reference-scene capture
   Code/
     Simulation/     Bubbling.Simulation
@@ -31,7 +32,7 @@ Assets/
   Levels/
     Grass/          Grass1.unity + Grass1.asset (LevelDefinition), ...
     ...
-    Test/           dev test Levels (ReliefTest, RopeTest, SplitTest: a scene + its LevelDefinition each) and the placeholder materials every Level shares; never in the committed build list
+    Test/           dev test Levels (ReliefTest, RopeTest, SplitTest: a scene + its LevelDefinition each); never in the committed build list
   Scenes/           Boot.unity, PlanetMap.unity
   Settings/
     Rendering/      MobileForward.asset (URP asset, Standard) + MobileForward_BatterySaver.asset + MobileForward_Renderer.asset (shared)
