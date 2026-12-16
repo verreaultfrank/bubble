@@ -1,29 +1,33 @@
+using System.Collections.Generic;
 using Bubbling.Simulation.Planets;
+using Bubbling.Simulation.Players;
 using UnityEngine;
 
 namespace Bubbling.Game.Players
 {
     /// <summary>
-    /// Shows the player: puts the root at the player's feet, upright and facing along the Simulation's tangent frame, blinks them while
-    /// invulnerable, and plays their clips. The Skin's Animator (Player_Default, #50) never runs on its own clock: Animate advances it by
+    /// Shows the player: puts the root at the player's feet, upright and facing along the Simulation's tangent frame, blinks them with the
+    /// Toon shader's flash while invulnerable (#147), and plays their clips. The Skin's Animator (Player_Default, #50) never runs on its own clock: Animate advances it by
     /// the game's seconds, so Pause and slow motion freeze or slow it with the Simulation (#137).
     /// </summary>
     public sealed class PlayerView : MonoBehaviour
     {
-        // Each blink phase lasts this many ticks: 5 blinks a second at 60 Hz.
-        private const int BlinkTicks = 6;
-
         // Player.controller's parameters (#50).
         private static readonly int SpeedParameter = Animator.StringToHash("Speed");
         private static readonly int FireParameter = Animator.StringToHash("Fire");
 
+        // The Toon shader's flash: lerps the lit colour to _FlashColor (Bubbling/Toon, #51).
+        private static readonly int FlashAmountProperty = Shader.PropertyToID("_FlashAmount");
+
         private Renderer[] _renderers = new Renderer[0];
+        private Material[] _flashMaterials = new Material[0];
         private Animator _animator;
-        private bool _visible = true;
+        private float _flashAmount;
 
         private void Awake()
         {
             _renderers = GetComponentsInChildren<Renderer>(true);
+            _flashMaterials = CopyFlashMaterials(_renderers);
             _animator = GetComponentInChildren<Animator>(true);
             if (_animator != null)
             {
@@ -76,20 +80,68 @@ namespace Bubbling.Game.Players
             _animator.Update(seconds);
         }
 
-        /// <summary>Blinks the player while <paramref name="invulnerableTicksLeft"/> is above 0, ending visible; steady otherwise.</summary>
+        /// <summary>Blinks the player with the flash while <paramref name="invulnerableTicksLeft"/> is above 0, ending normal; steady otherwise.</summary>
         public void ShowInvulnerable(int invulnerableTicksLeft)
         {
-            bool visible = invulnerableTicksLeft <= 0 || (invulnerableTicksLeft / BlinkTicks) % 2 == 0;
-            if (visible == _visible)
+            float flash = PlayerBlink.FlashFor(invulnerableTicksLeft);
+            if (flash == _flashAmount)
             {
                 return;
             }
 
-            _visible = visible;
-            for (int i = 0; i < _renderers.Length; i++)
+            _flashAmount = flash;
+            for (int i = 0; i < _flashMaterials.Length; i++)
             {
-                _renderers[i].enabled = visible;
+                _flashMaterials[i].SetFloat(FlashAmountProperty, flash);
             }
+        }
+
+        private void OnDestroy()
+        {
+            for (int i = 0; i < _flashMaterials.Length; i++)
+            {
+                Destroy(_flashMaterials[i]);
+            }
+        }
+
+        // Gives the renderers one copy of each flashing material they share (the Skin's), so the blink never changes the asset.
+        private static Material[] CopyFlashMaterials(Renderer[] renderers)
+        {
+            var sources = new List<Material>();
+            var copies = new List<Material>();
+            for (int r = 0; r < renderers.Length; r++)
+            {
+                Material[] materials = renderers[r].sharedMaterials;
+                bool changed = false;
+                for (int m = 0; m < materials.Length; m++)
+                {
+                    Material source = materials[m];
+                    if (source == null || !source.HasProperty(FlashAmountProperty))
+                    {
+                        continue;
+                    }
+
+                    int index = sources.IndexOf(source);
+                    if (index < 0)
+                    {
+                        index = sources.Count;
+                        sources.Add(source);
+                        var copy = new Material(source) { name = source.name + " (blink)" };
+                        copy.SetFloat(FlashAmountProperty, 0f);
+                        copies.Add(copy);
+                    }
+
+                    materials[m] = copies[index];
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    renderers[r].sharedMaterials = materials;
+                }
+            }
+
+            return copies.ToArray();
         }
     }
 }
