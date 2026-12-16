@@ -10,6 +10,7 @@ using Bubbling.Game.Text;
 using Bubbling.Game.Weapons;
 using Bubbling.Platform.Saves;
 using Bubbling.Simulation;
+using Bubbling.Simulation.Bubbles;
 using Bubbling.Simulation.Levels;
 using Bubbling.Simulation.Planets;
 using Bubbling.Simulation.Players;
@@ -36,6 +37,7 @@ namespace Bubbling.Game.Levels
         [SerializeField] private MoveStick _moveStick;
         [SerializeField] private FireButton _fireButton;
         [SerializeField] private BubblesView _bubbles;
+        [SerializeField] private BubbleEffectsView _effects;
         [SerializeField] private RopeView _rope;
         [SerializeField] private BubbleCounter _bubbleCounter;
         [SerializeField] private LevelClearedScreen _levelCleared;
@@ -80,6 +82,7 @@ namespace Bubbling.Game.Levels
             _simulation = new LevelSimulation(_definition);
             _planet.Show(_simulation.PlanetRadius);
             _bubbles.Prepare(_simulation.MaxBubbles);
+            _effects.Prepare();
             _bubbleCounter.Prepare(_simulation.MaxBubbles);
             _livesCounter.Prepare(LifeRules.StartingLives);
             _levelCleared.Prepare();
@@ -149,6 +152,7 @@ namespace Bubbling.Game.Levels
             _player.ResetClips();
             _camera.Snap(_simulation.Player.Frame, _simulation.PlanetRadius);
             _bubbles.Show(_simulation, 1f);
+            _effects.Clear();
             _rope.Show(_simulation.PreviousRope, _simulation.Rope, 1f);
             _bubbleCounter.Show(_simulation.BubblesRemaining);
             _livesCounter.Show(_simulation.Lives);
@@ -248,6 +252,7 @@ namespace Bubbling.Game.Levels
                 PlayerClips.AnimatorSeconds(frameSeconds, Paused || IsAttemptOver));
             _camera.Follow(frame.Up, _simulation.PlanetRadius);
             _bubbles.Show(_simulation, _accumulator.Alpha);
+            _effects.Advance(BubbleEffects.Seconds(frameSeconds, Paused));
             _rope.Show(_simulation.PreviousRope, _simulation.Rope, _accumulator.Alpha);
             _bubbleCounter.Show(_simulation.BubblesRemaining);
             _livesCounter.Show(_simulation.Lives);
@@ -265,6 +270,7 @@ namespace Bubbling.Game.Levels
         private bool React(IReadOnlyList<LevelEvent> events)
         {
             _audio.Play(events);
+            _effects.Play(events);
             for (int i = 0; i < events.Count; i++)
             {
                 if (events[i].Type == LevelEventType.LevelCleared)
