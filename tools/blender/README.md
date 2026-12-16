@@ -85,6 +85,30 @@ baked Planet and uses `M_Grass_PlanetBlocking`, so patches never cover it.
   alternates its flash phase (`BubbleKitBuilder.BlinkFlashAmount`, 0.65) with its normal look, so the player is never
   hidden while invulnerable. Set it on a copy of the Skin's material made once at setup, so every Skin blinks.
 
+## Grass Levels (#52)
+
+1. Layout, Blender and scenes, in one step (Unity): **Bubbling > Art > Dress Grass Levels**, or batchmode
+   `-executeMethod Bubbling.Art.Editor.GrassLevelDresser.DressAll`. For each Grass scene it bakes the Planet, gives it
+   `M_Grass_Ground_Grass<n>` (a copy of `M_Grass_Ground` with its own `_PatchRotation`, so no two Levels show the same
+   patches) and removes the placeholder Stones and Flowers. It lays out the Level's props from a seeded layout in
+   `GrassLevelDresser.Layouts` and writes `tools/blender/grass_levels.json` (each prop's kit mesh and its matrix into the
+   Planet's unit-diameter space). It then runs Blender on `grass_levels.py`, which rebuilds those props with
+   `grass_kit.py`'s builders and joins each Level's into `Assets/Art/Grass/Models/Levels/Grass<n>_Dressing.fbx`. Last, it
+   checks each FBX against the mesh the layout makes (triangles and bounds, so an axis slip fails loudly) and puts it on
+   the Planet as the child `Dressing`, with `M_Grass_Props`. Blender is found at `BLENDER`, or the default 4.5 install.
+   By hand: `blender -b --factory-startup -P tools/blender/grass_levels.py` from the repo root, then dress again.
+2. Screenshots and stats (with graphics): **Bubbling > Art > Capture Grass Levels**, or
+   `-executeMethod Bubbling.Art.Editor.GrassLevelDresser.CaptureAll`. It writes `grass<n>_dressed.png` (the gameplay
+   camera at the player start), `grass<n>_dressed_oblique.png` and `grass_levels_stats.txt` to
+   `Assets/Art/Reference/Captures~/`.
+
+- **One renderer per Level.** The dressing is one mesh, so it costs one toon and one outline pass, whatever its prop
+  count. `DressingTriangleCap` (30,000) stops a layout before it reaches the 40,000 dressing budget (ADR 0010).
+- **Flowers and bushes only.** No Trees: the camera looks straight down on the player and a canopy would hide them. No
+  Mushrooms: their red caps read as the player's cap. Props keep clear of the player start, and Grass has no blocking
+  Relief, so nothing in the dressing looks blocking.
+- **The JSON is generated.** Change a Level's layout in `GrassLevelDresser.Layouts`, never the JSON.
+
 ## Rules the scripts follow
 
 - Colour comes only from the palette atlas: each part's UVs sit in the centre of one 8 px swatch (8 x 8 grid). Add a colour by filling a free slot in `PALETTE`; never move an existing one, or every mesh's colours shift.

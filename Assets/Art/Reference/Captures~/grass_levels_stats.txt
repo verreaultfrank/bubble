@@ -1,0 +1,7 @@
+Grass Levels from the gameplay camera at the player start, 1170 x 2532 (iPhone 12, portrait)
+Grass 1: 83816 triangles one pass (28172 of them dressing), 9 world draw passes before Bubbles, materials: M_Bubble_Rubber, M_Grass_Ground_Grass1, M_Grass_Props, M_Player_Default, RopeTest_BubbleShadow
+Grass 2: 83380 triangles one pass (27736 of them dressing), 9 world draw passes before Bubbles, materials: M_Bubble_Rubber, M_Grass_Ground_Grass2, M_Grass_Props, M_Player_Default, RopeTest_BubbleShadow
+Grass 3: 69456 triangles one pass (13812 of them dressing), 9 world draw passes before Bubbles, materials: M_Bubble_Rubber, M_Grass_Ground_Grass3, M_Grass_Props, M_Player_Default, RopeTest_BubbleShadow
+Grass 4: 80528 triangles one pass (24884 of them dressing), 9 world draw passes before Bubbles, materials: M_Bubble_Rubber, M_Grass_Ground_Grass4, M_Grass_Props, M_Player_Default, RopeTest_BubbleShadow
+Grass 5: 70988 triangles one pass (15344 of them dressing), 9 world draw passes before Bubbles, materials: M_Bubble_Rubber, M_Grass_Ground_Grass5, M_Grass_Props, M_Player_Default, RopeTest_BubbleShadow
+Grass 6: 83928 triangles one pass (28284 of them dressing), 9 world draw passes before Bubbles, materials: M_Bubble_Rubber, M_Grass_Ground_Grass6, M_Grass_Props, M_Player_Default, RopeTest_BubbleShadow
