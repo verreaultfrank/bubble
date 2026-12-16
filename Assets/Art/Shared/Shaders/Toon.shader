@@ -8,6 +8,7 @@
 //                            Grass patches (_GRASS_PATCHES): patches of grass drawn from a field over the Planet's directions
 //                            (Assets/Art/Grass/Shaders/GrassPatches.hlsl, written by tools/blender/grass_kit.py), so they
 //                            drape over any Planet mesh and its Relief. Bare ground between them is the surface swatch.
+//                            _PatchRotation (a quaternion, #52) turns the field, so each Level's Planet shows its own patches.
 //                            Gloss (#51): a crisp toon highlight from the main light, for the rubber Bubble (strength 0: none).
 //                            Flash (#51): lerps the lit colour to a flash colour, for the player's invulnerability blink.
 // Pass 2 (SRPDefaultUnlit):  the inverted-hull outline. Front faces culled, vertices pushed out along
@@ -57,6 +58,7 @@ Shader "Bubbling/Toon"
         _PatchThreshold ("Patch edge (field level)", Range(0.1, 1)) = 0.5
         _PatchEdgeWidth ("Patch edge band (field units)", Range(0, 0.5)) = 0.1
         _PatchCoreLevel ("Patch core (field level)", Range(0.5, 3)) = 1.6
+        _PatchRotation ("Patch field rotation (quaternion xyzw)", Vector) = (0, 0, 0, 1)
 
         [Header(Outline)]
         _OutlineColor ("Outline colour", Color) = (0.12, 0.2, 0.1, 1)
@@ -92,6 +94,7 @@ Shader "Bubbling/Toon"
             half _PatchThreshold;
             half _PatchEdgeWidth;
             half _PatchCoreLevel;
+            float4 _PatchRotation;
             half4 _OutlineColor;
             float _OutlineWidth;
         CBUFFER_END
@@ -174,7 +177,10 @@ Shader "Bubbling/Toon"
 
                 #if defined(_GRASS_PATCHES)
                 // Grass patches over bare ground: a dark edge band, the body, and a lighter core where the field is high.
-                float field = GrassPatchField(normalize(input.positionOS));
+                float3 patchDirection = normalize(input.positionOS);
+                float3 t = 2.0 * cross(_PatchRotation.xyz, patchDirection);
+                patchDirection += (_PatchRotation.w * t) + cross(_PatchRotation.xyz, t);
+                float field = GrassPatchField(patchDirection);
                 float aa = max(fwidth(field), 1e-4);
                 half patch = smoothstep(_PatchThreshold - aa, _PatchThreshold + aa, field);
                 half body = smoothstep(_PatchThreshold + _PatchEdgeWidth - aa, _PatchThreshold + _PatchEdgeWidth + aa, field);

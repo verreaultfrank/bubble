@@ -77,6 +77,22 @@ No device was measured yet; device runs are the Client's (#124). These numbers c
 - Every scene is within every budget. The Grass Levels are the closest, on world draw passes: 85 before Bubbles, 93 with Grass 5's eight. Almost all of them are the placeholder dressing, one renderer each; #52, which dresses these scenes, has the budget note to keep the world under about 50 passes before Bubbles.
 - Desktop timing is a sanity check only. The reference scene took 1.9 ms per frame on an idle machine (#50). On this run, with other Unity instances sharing the GPU, every scene took 2.5 to 10 ms in Standard and 2.5 to 7 ms in Battery saver. Nothing points to a GPU cost that the iPhone 12 can't carry, but only a device run can say so.
 
+### Grass Levels dressed (#52, 2026-12-16)
+
+Counted in the Editor by **Bubbling > Art > Capture Grass Levels** (`Assets/Art/Reference/Captures~/grass_levels_stats.txt`), before Bubbles spawn. Each Grass Planet is now a baked mesh (49,152 triangles), and its dressing is one renderer of Grass kit flowers and bushes.
+
+| Level | Triangles, one pass | Of them dressing | World draw passes | Materials |
+|---|---|---|---|---|
+| Grass 1 | 83,816 | 28,172 | 9 | 5 |
+| Grass 2 | 83,380 | 27,736 | 9 | 5 |
+| Grass 3 | 69,456 | 13,812 | 9 | 5 |
+| Grass 4 | 80,528 | 24,884 | 9 | 5 |
+| Grass 5 | 70,988 | 15,344 | 9 | 5 |
+| Grass 6 | 83,928 | 28,284 | 9 | 5 |
+
+- World draw passes went from 85 to 9 before Bubbles (the budget note on #52 asked for under about 50). The whole dressing is 2 of them, its toon pass and its outline, however many props it has.
+- Every dressing is under `GrassLevelDresser.DressingTriangleCap` (30,000), which stops a layout well inside the 40,000 dressing budget. A kit flower is about 550 triangles and a bush 1,150, so the Levels are sparse; a lower-poly Level flower would allow denser drifts.
+
 ## How to measure on a device
 
 Used for #124, and again whenever an Environment's art lands.
