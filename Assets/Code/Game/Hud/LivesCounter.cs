@@ -24,6 +24,15 @@ namespace Bubbling.Game.Hud
             _shown = -1;
         }
 
+        /// <summary>Shows or hides the counter; it hides when the Level is cleared.</summary>
+        public void SetVisible(bool visible)
+        {
+            if (_label.gameObject.activeSelf != visible)
+            {
+                _label.gameObject.SetActive(visible);
+            }
+        }
+
         /// <summary>Shows <paramref name="lives"/> Lives left; changes the label only when the count changes.</summary>
         public void Show(int lives)
         {
