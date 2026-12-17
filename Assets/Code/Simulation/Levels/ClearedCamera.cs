@@ -124,10 +124,26 @@ namespace Bubbling.Simulation.Levels
             return new CameraPose(AboveGround(position, relief, planetRadius), lookAt, up);
         }
 
+        /// <summary>When Star slot <paramref name="index"/> starts to appear, in seconds after the clear tick.</summary>
+        public static float StarStartsAt(int index)
+        {
+            return StarsAt + index * StarIntervalSeconds;
+        }
+
+        /// <summary>
+        /// Whether Star slot <paramref name="index"/> starts to appear as the timeline moves from <paramref name="from"/> to
+        /// <paramref name="to"/> seconds: the moment its chime plays (#171). True for exactly one step of a timeline that moves forward.
+        /// </summary>
+        public static bool StarStartsBetween(float from, float to, int index)
+        {
+            float start = StarStartsAt(index);
+            return from < start && to >= start;
+        }
+
         /// <summary>How big Star slot <paramref name="index"/> is <paramref name="seconds"/> after the clear tick, from 0 (not shown) to 1 (full size), overshooting a little while it grows.</summary>
         public static float StarScale(float seconds, int index)
         {
-            float t = (seconds - (StarsAt + index * StarIntervalSeconds)) / StarGrowSeconds;
+            float t = (seconds - StarStartsAt(index)) / StarGrowSeconds;
             if (t <= 0f)
             {
                 return 0f;

@@ -21,6 +21,10 @@ MonoBehaviour:
   _playerHit: {fileID: 8300000, guid: 4b17826cbd09625498f2292ee4752056, type: 3}
   _levelCleared: {fileID: 8300000, guid: 168f1c077f0546b43b5bf08eff12eef0, type: 3}
   _tryAgain: {fileID: 8300000, guid: e788c3eeb6061f646a928a0ebfc61d40, type: 3}
+  _starChimes:
+  - {fileID: 8300000, guid: 6ece007c5cc4419980726824d310ff4f, type: 3}
+  - {fileID: 8300000, guid: fabb153ffeb345ebb6ebab48f923285f, type: 3}
+  - {fileID: 8300000, guid: ed733cf9fd134ad093216f5df3af85c3, type: 3}
   _uiTap: {fileID: 8300000, guid: 4e157baf57ca230489d4ac74f9ec8c1c, type: 3}
   _mapMusic: {fileID: 8300000, guid: d4c903b87bebec244b1de16014ab8e6e, type: 3}
   _levelMusic: {fileID: 8300000, guid: 5fffa438249a6ec4190e70b9ada46208, type: 3}

@@ -51,6 +51,12 @@ namespace Bubbling.Game.Audio
             PlayOneShot(_library != null ? _library.TryAgain : null);
         }
 
+        /// <summary>The chime of Star slot <paramref name="index"/> as it starts to appear in the Cleared camera.</summary>
+        public void PlayStarChime(int index)
+        {
+            PlayOneShot(_library != null ? _library.StarChime(index) : null);
+        }
+
         /// <summary>A menu button tap.</summary>
         public void PlayUiTap()
         {

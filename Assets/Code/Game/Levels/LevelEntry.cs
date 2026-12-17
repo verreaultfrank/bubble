@@ -90,7 +90,7 @@ namespace Bubbling.Game.Levels
             _effects.Prepare();
             _bubbleCounter.Prepare(_simulation.MaxBubbles);
             _livesCounter.Prepare(LifeRules.StartingLives);
-            _levelCleared.Prepare();
+            _levelCleared.Prepare(services.Audio);
             _tryAgain.Prepare();
             _pauseButton.Prepare(Strings.PauseButton);
             _pauseMenu.Prepare(services.Settings, services.Audio);
