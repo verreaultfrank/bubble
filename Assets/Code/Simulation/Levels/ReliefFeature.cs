@@ -33,7 +33,7 @@ namespace Bubbling.Simulation.Levels
         [Min(0f)]
         [SerializeField] private float _height;
 
-        [Tooltip("Blocking Relief is a wall to Bubbles and the Rope (docs/design/bubbles.md, 1.7), and has the blocking look.")]
+        [Tooltip("Blocking Relief is a wall to Bubbles (docs/design/bubbles.md, 1.7), and has the blocking look. The Rope stops on any ground, blocking or not.")]
         [SerializeField] private bool _blocking;
 
         /// <summary>Creates a feature, for tests and tools.</summary>
@@ -70,7 +70,7 @@ namespace Bubbling.Simulation.Levels
         /// <summary>Height of a hill or ridge, or depth of a valley or crater, in metres.</summary>
         public float Height => _height;
 
-        /// <summary>Whether the feature blocks Bubbles and the Rope.</summary>
+        /// <summary>Whether the feature blocks Bubbles; the Rope stops on any Relief either way.</summary>
         public bool Blocking => _blocking;
     }
 }

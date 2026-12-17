@@ -141,16 +141,16 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
-        public void Bubble_WhoseTopAtApexIsAboveTheRopesReach_FailsWinnableLoadout()
+        public void Bubble_WhoseBounceLastsLongerThan4Seconds_FailsWinnableLoadout()
         {
-            // A Giant at 14 m apex tops out at 17.2 m, above the default Rope's reach of about 15 m; its children stay under it.
-            BubbleKind tall = MakeKind(3.5f, 5f, 6.5f, 14f);
+            // A Giant at 29 m apex under 14 m/s² bounces for 4.07 s, too long between passes through the Rope's arc; its children stay under 4 s.
+            BubbleKind tall = MakeKind(3.5f, 5f, 6.5f, 29f);
             LevelDefinition definition = Make(PlanetRadiusStep.Large, Spawn(tall, BubbleSize.Giant, 90f, BubbleSpeedStep.Slow));
 
             List<LevelValidationFailure> failures = Content(definition);
 
             AssertFailsOnly(failures, LevelCheck.WinnableLoadout);
-            Assert.That(failures.Count, Is.EqualTo(1), "only the Giant is out of reach");
+            Assert.That(failures.Count, Is.EqualTo(1), "only the Giant bounces too long");
         }
 
         [Test]
@@ -168,9 +168,10 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
-        public void DefaultRope_ReachesAbout15MetresAboveTheGround()
+        public void BaselineGiant_BouncesFor2Point14Seconds_UnderTheLimit()
         {
-            Assert.That(LevelValidator.RopeReach(RopeTuning.Default), Is.EqualTo(15f).Within(0.05f));
+            Assert.That(LevelValidator.BounceSeconds(_baseline, BubbleSize.Giant), Is.EqualTo(2.14f).Within(0.01f));
+            Assert.That(LevelValidator.BounceSeconds(_baseline, BubbleSize.Giant), Is.LessThan(LevelValidator.MaxBounceSeconds));
         }
 
         [Test]

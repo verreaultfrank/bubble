@@ -236,39 +236,15 @@ namespace Bubbling.Tests.EditMode
             Assert.That(BubbleMotion.IsBlocked(frame, 0.5f, radius, Make(Hill(30f, 3f, 1f, false)), PlanetRadius), Is.False, "non-blocking: it lands instead");
         }
 
-        [Test]
+        [TestCase(false)]
+        [TestCase(true)]
         [Category("PrePush")]
-        public void Rope_RetractsOnBlockingRelief_WithoutPoppingTheBubbleBehindIt()
+        public void Rope_FiredAtAHill8MetresAhead_StopsOnTheHillsSlope_BlockingOrNot(bool blocking)
         {
+            // A 2.5 m hill of 8 m footprint radius, centred 8 m ahead: the arc comes down on its far slope, short of the 13.6 m it reaches on the flat.
             LevelDefinition definition = LevelFixtures.WithRelief(
-                LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium, OnTheAimLine(BubbleSize.Giant)),
-                Pillar(true));
-            var simulation = new LevelSimulation(definition);
-
-            simulation.Step(_fire);
-            int ticks = 1;
-            while (simulation.Rope.IsActive)
-            {
-                Assert.That(RopeMotion.FirstBlockedDistance(simulation.Rope, simulation.Relief, PlanetRadius), Is.LessThan(0f), "still clear of the Relief while out");
-                simulation.Step(default);
-                ticks++;
-            }
-
-            Assert.That(simulation.PreviousRope.Length, Is.LessThan(5f), "stopped at the pillar, short of the Bubble");
-            Assert.That(ticks, Is.LessThan(Mathf.CeilToInt(RopeTuning.Default.MaxLength / (RopeTuning.Default.Speed * SimulationClock.SecondsPerTick))));
-            Assert.That(simulation.Bubbles.Count, Is.EqualTo(1));
-            Assert.That(simulation.Bubbles[0].Size, Is.EqualTo(BubbleSize.Giant), "not popped");
-            Assert.That(simulation.Events.Count, Is.EqualTo(0));
-            Object.DestroyImmediate(definition);
-        }
-
-        [Test]
-        [Category("PrePush")]
-        public void Rope_GoesThroughNonBlockingRelief_AndPopsTheBubbleBehindIt()
-        {
-            LevelDefinition definition = LevelFixtures.WithRelief(
-                LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium, OnTheAimLine(BubbleSize.Giant)),
-                Pillar(false));
+                LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium),
+                Hill(8f / PlanetRadius * Mathf.Rad2Deg, 8f, 2.5f, blocking));
             var simulation = new LevelSimulation(definition);
 
             simulation.Step(_fire);
@@ -277,7 +253,12 @@ namespace Bubbling.Tests.EditMode
                 simulation.Step(default);
             }
 
-            Assert.That(simulation.Bubbles.Count, Is.EqualTo(2), "the Giant split");
+            Vector3 tip = simulation.PreviousRope.Tip;
+            float ahead = SphereMath.ArcDegrees(Vector3.up, tip) * Mathf.Deg2Rad * PlanetRadius;
+            float ground = simulation.Relief.HeightAt(tip);
+            Assert.That(ahead, Is.InRange(8f, 13.3f), "past the hilltop, short of the landing on the flat");
+            Assert.That(ground, Is.GreaterThan(0.1f), "on the hill, not the flat around it");
+            Assert.That(tip.magnitude - PlanetRadius - ground, Is.LessThan(0.5f), "stopped at the ground, within a tick's flight");
             Object.DestroyImmediate(definition);
         }
 
@@ -310,12 +291,6 @@ namespace Bubbling.Tests.EditMode
             return new ReliefFeature(ReliefShape.Ridge, arcDegrees, 0f, 90f, 30f, 1f, 20f, blocking);
         }
 
-        // A thin tall hill 0.8 m ahead of the player start, across the Rope's Aim line and short of a Bubble on it.
-        private static ReliefFeature Pillar(bool blocking)
-        {
-            return new ReliefFeature(ReliefShape.Hill, 0.8f / PlanetRadius * Mathf.Rad2Deg, 0f, 0f, 0f, 0.4f, 12f, blocking);
-        }
-
         // A direction on the great circle from the player start along bearing 0, an arc from it, plus metres along the surface.
         private static Vector3 OnBearingLine(float arcDegrees, float metres = 0f)
         {
@@ -326,22 +301,6 @@ namespace Bubbling.Tests.EditMode
         private static Vector3 AlongTheArc(Vector3 centre, float metres)
         {
             return SphereMath.AlongGreatCircle(centre, Vector3.right, metres / PlanetRadius * Mathf.Rad2Deg);
-        }
-
-        // A spawn whose centre, at its apex, lies on the Aim line of a Rope fired at the start: ahead of the player, heading away.
-        private LevelFixtures.Spawn OnTheAimLine(BubbleSize size)
-        {
-            RopeTuning tuning = RopeTuning.Default;
-            float centreHeight = _baseline.Apex(size) + BubbleRadii.For(size);
-            Vector3 origin = Vector3.up * (PlanetRadius + tuning.FireHeight);
-            float aim = tuning.AimDegrees * Mathf.Deg2Rad;
-            Vector3 direction = Vector3.up * Mathf.Sin(aim) + Vector3.forward * Mathf.Cos(aim);
-            float b = Vector3.Dot(origin, direction);
-            float c = origin.sqrMagnitude - ((PlanetRadius + centreHeight) * (PlanetRadius + centreHeight));
-            float distance = -b + Mathf.Sqrt((b * b) - c);
-            Vector3 centre = origin + (direction * distance);
-
-            return new LevelFixtures.Spawn(_baseline, size, SphereMath.ArcDegrees(Vector3.up, centre), 0f, 0f, BubbleSpeedStep.Slow);
         }
     }
 }

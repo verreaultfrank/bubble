@@ -6,97 +6,115 @@ using UnityEngine;
 
 namespace Bubbling.Simulation.Weapons
 {
-    /// <summary>Firing, growing and hit tests for the Rope.</summary>
+    /// <summary>Firing, flight, ground and hit tests for the Rope (docs/design/grass-levels.md, The Rope).</summary>
     public static class RopeMotion
     {
-        // Growth that ends within this of the maximum length counts as reaching it, despite float error.
-        private const float LengthTolerance = 1e-4f;
-
-        // The Rope is tested against blocking Relief at points this far apart along its length, in metres.
-        private const float ReliefProbeSpacing = 0.2f;
-
-        /// <summary>A new Rope fired by the player: from above their feet along the Aim angle, toward their facing.</summary>
-        public static RopeState Fire(in PlayerState player, in RopeTuning tuning, float planetRadius)
+        /// <summary>
+        /// A new Rope fired by the player: its trail restarted at the fire point above their feet, its tip launched along the Aim angle toward
+        /// their facing. It has not flown yet; Fly moves it on the same tick.
+        /// </summary>
+        public static RopeState Fire(in PlayerState player, in RopeTuning tuning, float planetRadius, RopeTrail trail, int seed)
         {
             Vector3 origin = SphereMath.ToWorld(player.Frame.Up, player.Height + tuning.FireHeight, planetRadius);
             float aim = tuning.AimDegrees * Mathf.Deg2Rad;
-            Vector3 direction = (player.Frame.Up * Mathf.Sin(aim)) + (player.Frame.Forward * Mathf.Cos(aim));
-            return new RopeState(origin, direction.normalized, 0f);
+            Vector3 direction = ((player.Frame.Up * Mathf.Sin(aim)) + (player.Frame.Forward * Mathf.Cos(aim))).normalized;
+            trail.Restart(origin);
+            return new RopeState(trail, 1, direction * tuning.LaunchSpeed, seed);
         }
 
-        /// <summary>The Rope grown by one tick, never past its maximum length.</summary>
-        public static RopeState Grow(in RopeState rope, in RopeTuning tuning)
+        /// <summary>
+        /// The Rope one tick later: the tip's velocity gains the Rope gravity toward the Planet's centre, then the tip moves by it and lays
+        /// down the next trail point (semi-implicit Euler).
+        /// </summary>
+        public static RopeState Fly(in RopeState rope, in RopeTuning tuning)
         {
-            float length = rope.Length + (tuning.Speed * SimulationClock.SecondsPerTick);
-            return new RopeState(rope.Origin, rope.Direction, length >= tuning.MaxLength - LengthTolerance ? tuning.MaxLength : length);
+            Vector3 tip = rope.Tip;
+            Vector3 velocity = rope.TipVelocity - (tip.normalized * (tuning.Gravity * SimulationClock.SecondsPerTick));
+            rope.Trail.Add(tip + (velocity * SimulationClock.SecondsPerTick));
+            return new RopeState(rope.Trail, rope.PointCount + 1, velocity, rope.Seed);
         }
 
-        /// <summary>Whether the Rope has reached its maximum length and retracts.</summary>
-        public static bool AtMaxLength(in RopeState rope, in RopeTuning tuning)
+        /// <summary>
+        /// How far along the trail the tip reached the ground, Relief included, blocking or not; -1 if the tip is still above it. The ground
+        /// point is found on the piece grown this tick, where its height above the surface crosses 0.
+        /// </summary>
+        public static float GroundDistance(in RopeState rope, Relief relief, float planetRadius)
         {
-            return rope.Length >= tuning.MaxLength;
+            int last = rope.PointCount - 1;
+            float tipHeight = HeightAboveGround(rope.Point(last), relief, planetRadius);
+            if (tipHeight > 0f)
+            {
+                return -1f;
+            }
+
+            if (last == 0)
+            {
+                return 0f;
+            }
+
+            float before = HeightAboveGround(rope.Point(last - 1), relief, planetRadius);
+            float t = before > 0f ? Mathf.Clamp01(before / (before - tipHeight)) : 0f;
+            return Mathf.Lerp(rope.LengthAt(last - 1), rope.LengthAt(last), t);
         }
 
-        /// <summary>The index of the first Bubble the Rope touches, counted from its origin, or -1 if it touches none.</summary>
-        public static int FirstTouched(in RopeState rope, IReadOnlyList<BubbleState> bubbles, float planetRadius)
+        /// <summary>
+        /// The Bubble whose sphere comes within the hit radius of the trail nearest the fire point, measured along the trail, and where it
+        /// touches; None if no Bubble does. Every Bubble is tested against the whole trail, so Bubbles moving into Rope already drawn pop too.
+        /// </summary>
+        public static RopeTouch FirstTouched(in RopeState rope, IReadOnlyList<BubbleState> bubbles, float planetRadius, float hitRadius)
         {
-            return FirstTouched(rope, bubbles, planetRadius, out _);
-        }
-
-        /// <summary>The index of the first Bubble the Rope touches and how far along the Rope it touches it, or -1 if it touches none.</summary>
-        public static int FirstTouched(in RopeState rope, IReadOnlyList<BubbleState> bubbles, float planetRadius, out float firstDistance)
-        {
-            int first = -1;
-            firstDistance = float.MaxValue;
+            RopeTouch first = RopeTouch.None;
+            int last = rope.PointCount - 1;
             for (int i = 0; i < bubbles.Count; i++)
             {
                 BubbleState bubble = bubbles[i];
-                if (TryTouch(rope, bubble.Centre(planetRadius), bubble.Radius, out float distance) && distance < firstDistance)
+                Vector3 centre = bubble.Centre(planetRadius);
+                float reach = bubble.Radius + hitRadius;
+                float reachSquared = reach * reach;
+
+                // Pieces are tested from the fire point on, so the first one touched holds the Bubble's touch nearest the fire point.
+                for (int piece = 1; piece <= last; piece++)
                 {
-                    first = i;
-                    firstDistance = distance;
+                    Vector3 from = rope.Point(piece - 1);
+                    Vector3 to = rope.Point(piece);
+                    float t = ClosestOnPiece(from, to, centre);
+                    Vector3 point = Vector3.Lerp(from, to, t);
+                    if ((point - centre).sqrMagnitude > reachSquared)
+                    {
+                        continue;
+                    }
+
+                    float along = Mathf.Lerp(rope.LengthAt(piece - 1), rope.LengthAt(piece), t);
+                    if (along < first.DistanceAlong)
+                    {
+                        bool isTipHit = piece == last;
+                        first = new RopeTouch(i, point, along, isTipHit, isTipHit ? rope.TipVelocity : Vector3.zero);
+                    }
+
+                    break;
                 }
             }
 
             return first;
         }
 
-        /// <summary>
-        /// How far along the Rope, from its origin, it first goes into blocking Relief (on a blocking feature, below the surface), or -1 if it
-        /// does not. Non-blocking Relief never stops the Rope.
-        /// </summary>
-        public static float FirstBlockedDistance(in RopeState rope, Relief relief, float planetRadius)
+        // How high a point is above the surface under it, Relief included; 0 or less once it is in the ground.
+        private static float HeightAboveGround(Vector3 point, Relief relief, float planetRadius)
         {
-            int probes = Mathf.CeilToInt(rope.Length / ReliefProbeSpacing);
-            for (int i = 1; i <= probes; i++)
-            {
-                float distance = Mathf.Min(i * ReliefProbeSpacing, rope.Length);
-                Vector3 point = rope.Origin + (rope.Direction * distance);
-                if (relief.IsInsideBlocking(point, point.magnitude - planetRadius))
-                {
-                    return distance;
-                }
-            }
-
-            return -1f;
+            return point.magnitude - planetRadius - relief.HeightAt(point);
         }
 
-        // Where along the Rope, from its origin, the segment first enters a sphere.
-        private static bool TryTouch(in RopeState rope, Vector3 centre, float radius, out float distance)
+        // The fraction along the piece from-to of its point nearest a centre.
+        private static float ClosestOnPiece(Vector3 from, Vector3 to, Vector3 centre)
         {
-            Vector3 toCentre = centre - rope.Origin;
-            float along = Vector3.Dot(toCentre, rope.Direction);
-            float offSquared = toCentre.sqrMagnitude - (along * along);
-            float radiusSquared = radius * radius;
-            if (offSquared > radiusSquared)
+            Vector3 piece = to - from;
+            float lengthSquared = piece.sqrMagnitude;
+            if (lengthSquared < SphereMath.Epsilon)
             {
-                distance = 0f;
-                return false;
+                return 0f;
             }
 
-            float halfChord = Mathf.Sqrt(radiusSquared - offSquared);
-            distance = Mathf.Max(0f, along - halfChord);
-            return along + halfChord >= 0f && distance <= rope.Length;
+            return Mathf.Clamp01(Vector3.Dot(centre - from, piece) / lengthSquared);
         }
     }
 }

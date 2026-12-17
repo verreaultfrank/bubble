@@ -16,6 +16,8 @@ namespace Bubbling.Simulation
 
         private readonly PlayerTuning _playerTuning;
         private readonly RopeTuning _ropeTuning;
+        private readonly RopeTrail _ropeTrail;
+        private readonly LevelId _levelId;
         private readonly List<BubbleState> _bubbles;
         private readonly List<BubbleState> _previousBubbles;
         private readonly List<LevelEvent> _events = new List<LevelEvent>(EventCapacity);
@@ -37,6 +39,8 @@ namespace Bubbling.Simulation
         {
             _playerTuning = playerTuning;
             _ropeTuning = ropeTuning;
+            _ropeTrail = new RopeTrail(ropeTuning.MaxTrailPoints);
+            _levelId = definition.Id;
             PlanetRadius = PlanetRadii.For(definition.PlanetRadiusStep);
             Relief = Relief.For(definition);
             ParTimeTicks = definition.ParTimeSeconds * SimulationClock.TicksPerSecond;
@@ -105,6 +109,12 @@ namespace Bubbling.Simulation
         /// <summary>The Rope one tick earlier, for views to interpolate from.</summary>
         public RopeState PreviousRope { get; private set; }
 
+        /// <summary>
+        /// Where the Rope touched the Bubble it popped on the latest tick, with the Rope's velocity there, for the impact split
+        /// (docs/design/bubbles.md, 1.5.1); None on a tick the Rope popped nothing.
+        /// </summary>
+        public RopeTouch RopeHit { get; private set; } = RopeTouch.None;
+
         /// <summary>Ticks stepped since the attempt started, counting the tick being stepped.</summary>
         public int ElapsedTicks { get; private set; }
 
@@ -124,6 +134,7 @@ namespace Bubbling.Simulation
         public void Step(in TickInput input)
         {
             _events.Clear();
+            RopeHit = RopeTouch.None;
             ElapsedTicks++;
             PreviousPlayer = Player;
             Player = PlayerMotion.Step(Player, input.Move, _playerTuning, Relief, PlanetRadius);
@@ -186,24 +197,34 @@ namespace Bubbling.Simulation
                     return;
                 }
 
-                Rope = RopeMotion.Fire(Player, _ropeTuning, PlanetRadius);
+                Rope = RopeMotion.Fire(Player, _ropeTuning, PlanetRadius, _ropeTrail, RopeZigzag.Seed(_levelId, ElapsedTicks));
                 _events.Add(new LevelEvent(LevelEventType.RopeFired, default, Rope.Origin));
             }
 
-            Rope = RopeMotion.Grow(Rope, _ropeTuning);
-            int touched = RopeMotion.FirstTouched(Rope, _bubbles, PlanetRadius, out float touchedDistance);
-            float blockedDistance = RopeMotion.FirstBlockedDistance(Rope, Relief, PlanetRadius);
-            if (blockedDistance >= 0f && (touched < 0 || blockedDistance < touchedDistance))
+            // The Rope retracts on the first tick its tip reaches the ground, any Relief included, or its trail reaches the maximum length;
+            // a Bubble touching it that tick pops only if its touch is nearer the fire point than where the Rope ended
+            // (docs/design/grass-levels.md, The Rope, Retracting).
+            Rope = RopeMotion.Fly(Rope, _ropeTuning);
+            float end = float.MaxValue;
+            float ground = RopeMotion.GroundDistance(Rope, Relief, PlanetRadius);
+            if (ground >= 0f)
             {
-                // Blocking Relief stops the Rope before any Bubble behind it: it retracts and pops nothing (CONTEXT.md, Rope).
+                end = ground;
+            }
+
+            if (Rope.Length >= _ropeTuning.MaxLength)
+            {
+                end = Mathf.Min(end, _ropeTuning.MaxLength);
+            }
+
+            RopeTouch touch = RopeMotion.FirstTouched(Rope, _bubbles, PlanetRadius, _ropeTuning.HitRadius);
+            if (touch.IsTouch && touch.DistanceAlong < end)
+            {
+                RopeHit = touch;
+                PopBubble(touch.BubbleIndex);
                 Rope = RopeState.None;
             }
-            else if (touched >= 0)
-            {
-                PopBubble(touched);
-                Rope = RopeState.None;
-            }
-            else if (RopeMotion.AtMaxLength(Rope, _ropeTuning))
+            else if (end < float.MaxValue || _ropeTrail.IsFull)
             {
                 Rope = RopeState.None;
             }
