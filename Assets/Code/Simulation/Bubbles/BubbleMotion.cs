@@ -6,7 +6,7 @@ namespace Bubbling.Simulation.Bubbles
 {
     /// <summary>
     /// Baseline Bubble motion: spawn at apex, travel along a great circle and bounce to a fixed apex above the ground it landed on,
-    /// turning back at blocking Relief (docs/design/bubbles.md, 1.2 to 1.5 and 1.7).
+    /// turning back at blocking Relief, and the impact-driven split (docs/design/bubbles.md, 1.2 to 1.5 and 1.7).
     /// </summary>
     public static class BubbleMotion
     {
@@ -29,20 +29,100 @@ namespace Bubbling.Simulation.Bubbles
         /// <summary>The share of its own apex a split child rises above the split point before falling (docs/design/bubbles.md, 1.5).</summary>
         public const float HopShare = 0.4f;
 
+        /// <summary>The closing speed at which a factor of 1 becomes 0 or 2: twice the Rope tip's speed along the surface, in m/s (1.5.2).</summary>
+        public const float ImpactSpeedScale = 24f;
+
+        /// <summary>The smallest speed factor a head-on hit gives (1.5.2).</summary>
+        public const float MinSpeedFactor = 0.5f;
+
+        /// <summary>The largest speed factor a same-direction hit gives (1.5.2).</summary>
+        public const float MaxSpeedFactor = 1.5f;
+
+        /// <summary>The slowest a split child travels, in m/s, so children always move on (1.5.2).</summary>
+        public const float MinChildSpeed = 0.5f;
+
+        /// <summary>The fastest a split child travels, in m/s: the Fast step and the Outrun limit (1.5.2, 1.9).</summary>
+        public const float MaxChildSpeed = 4.5f;
+
+        /// <summary>The fan half-angle of a dead-centre hit, in degrees (1.5.3).</summary>
+        public const float CentreFanHalfAngle = 75f;
+
+        /// <summary>How much a grazing hit narrows the fan half-angle, in degrees (1.5.3).</summary>
+        public const float GrazeFanNarrowing = 55f;
+
+        /// <summary>A Rope velocity relative to the Bubble shorter than this, in m/s, reads as a dead-centre hit (1.5.1).</summary>
+        public const float MinRelativeSpeed = 0.1f;
+
         /// <summary>
         /// The two children of a popped baseline Bubble of size 2 to 4: one size smaller, of the same kind, centred where the parent's
-        /// centre was, one travelling on along the parent's great circle and the other back the way it came, at the parent's speed,
-        /// both hopping up (docs/design/bubbles.md, 1.5).
+        /// centre was, both hopping up. Their speed comes from the impact's closing speed and their fan from its offset; the fan is
+        /// centred on the parent's travel direction, one child turned each way (docs/design/bubbles.md, 1.5).
         /// </summary>
-        public static void Split(in BubbleState parent, out BubbleState ahead, out BubbleState behind)
+        public static void Split(in BubbleState parent, in BubbleImpact impact, float planetRadius, out BubbleState clockwise, out BubbleState anticlockwise)
         {
             var size = (BubbleSize)((int)parent.Size - 1);
             float height = parent.Height + parent.Radius - BubbleRadii.For(size);
             float gravity = parent.Kind.BounceGravity;
             float hopSpeed = Mathf.Sqrt(2f * gravity * HopShare * parent.Kind.Apex(size));
 
-            ahead = new BubbleState(parent.Kind, size, parent.Frame, height, hopSpeed, parent.TravelSpeed);
-            behind = new BubbleState(parent.Kind, size, parent.Frame.Facing(-parent.Frame.Forward), height, hopSpeed, parent.TravelSpeed);
+            float closing = ClosingSpeed(parent, impact);
+            float speed = ChildSpeed(parent.TravelSpeed, closing);
+            float halfAngle = FanHalfAngle(ImpactOffset(parent, impact, planetRadius));
+
+            Vector3 up = parent.Frame.Up;
+            Vector3 travel = parent.Frame.Forward;
+            clockwise = new BubbleState(parent.Kind, size, parent.Frame.Facing(Quaternion.AngleAxis(halfAngle, up) * travel), height, hopSpeed, speed);
+            anticlockwise = new BubbleState(parent.Kind, size, parent.Frame.Facing(Quaternion.AngleAxis(-halfAngle, up) * travel), height, hopSpeed, speed);
+        }
+
+        /// <summary>
+        /// The closing speed `c`: the part of the Rope's velocity along the surface in the parent's travel direction, in m/s. Positive when
+        /// the Rope moves the Bubble's way, negative head-on, 0 for a trail hit or no hit (1.5.1).
+        /// </summary>
+        public static float ClosingSpeed(in BubbleState parent, in BubbleImpact impact)
+        {
+            return impact.HasHit ? Vector3.Dot(impact.RopeVelocity, parent.Frame.Forward) : 0f;
+        }
+
+        /// <summary>
+        /// The impact offset `b`, from 0 (dead centre) to 1 (grazing the rim): the sine of the angle between the Rope's velocity relative to
+        /// the parent and the line from the parent's centre to the hit point. 0 with no hit or when the relative speed is under 0.1 m/s (1.5.1).
+        /// </summary>
+        public static float ImpactOffset(in BubbleState parent, in BubbleImpact impact, float planetRadius)
+        {
+            if (!impact.HasHit)
+            {
+                return 0f;
+            }
+
+            Vector3 velocity = (parent.Frame.Forward * parent.TravelSpeed) + (parent.Frame.Up * parent.VerticalSpeed);
+            Vector3 relative = impact.RopeVelocity - velocity;
+            Vector3 toHit = impact.HitPoint - parent.Centre(planetRadius);
+            if (relative.magnitude < MinRelativeSpeed || toHit.sqrMagnitude < SphereMath.Epsilon)
+            {
+                return 0f;
+            }
+
+            float along = Vector3.Dot(toHit.normalized, relative.normalized);
+            return Mathf.Sqrt(Mathf.Clamp01(1f - (along * along)));
+        }
+
+        /// <summary>The speed factor `f = clamp(1 + c / 24 m/s, 0.5, 1.5)` for a closing speed (1.5.2).</summary>
+        public static float SpeedFactor(float closingSpeed)
+        {
+            return Mathf.Clamp(1f + (closingSpeed / ImpactSpeedScale), MinSpeedFactor, MaxSpeedFactor);
+        }
+
+        /// <summary>A child's travel speed, `clamp(f × s, 0.5, 4.5)` m/s, from its parent's speed and the closing speed (1.5.2).</summary>
+        public static float ChildSpeed(float parentSpeed, float closingSpeed)
+        {
+            return Mathf.Clamp(SpeedFactor(closingSpeed) * parentSpeed, MinChildSpeed, MaxChildSpeed);
+        }
+
+        /// <summary>The two-child fan half-angle `α = 75° − 55° × b`, in degrees, for an impact offset (1.5.3).</summary>
+        public static float FanHalfAngle(float impactOffset)
+        {
+            return CentreFanHalfAngle - (GrazeFanNarrowing * Mathf.Clamp01(impactOffset));
         }
 
         /// <summary>The Bubble one tick later over the Planet's Relief.</summary>
