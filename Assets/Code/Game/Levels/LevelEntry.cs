@@ -26,7 +26,8 @@ namespace Bubbling.Game.Levels
     /// <summary>
     /// A Level scene's entry component: builds the LevelSimulation from the scene's LevelDefinition, steps it at 60 Hz from the Move stick
     /// and the fire button, and shows it through the views. Try again starts a new attempt in place. The pause button and Escape pause it.
-    /// Back to map, on the pause menu and on both end screens, returns to the Planet map.
+    /// Back to map, on the pause menu and on both end screens, returns to the Planet map. When the Level is cleared the Cleared camera
+    /// rushes down to the player and the Stars pop up beside them.
     /// </summary>
     public sealed class LevelEntry : MonoBehaviour, ISceneEntry
     {
@@ -53,6 +54,10 @@ namespace Bubbling.Game.Levels
         private AudioService _audio;
         private Bubbling.Platform.Scenes.SceneLoader _sceneLoader;
         private bool _leaving;
+
+        // The Cleared camera's path, fixed on the clear tick: from where the Leash camera was to the framing in front of the player.
+        private CameraPose _leashPose;
+        private ClearedFraming _clearedFraming;
 
         // A press waits here until a tick takes it, so frames that step no tick never drop it.
         private bool _firePending;
@@ -244,13 +249,28 @@ namespace Bubbling.Game.Levels
                 }
             }
 
-            TangentFrame frame = SphereMath.Interpolate(_simulation.PreviousPlayer.Frame, _simulation.Player.Frame, _accumulator.Alpha);
-            _player.Show(frame, Mathf.Lerp(_simulation.PreviousPlayer.Height, _simulation.Player.Height, _accumulator.Alpha), _simulation.PlanetRadius);
+            // Once cleared, the player stands exactly where the clear tick left them, where the Cleared camera frames them.
+            bool cleared = _simulation.IsCleared;
+            float alpha = cleared ? 1f : _accumulator.Alpha;
+            TangentFrame frame = SphereMath.Interpolate(_simulation.PreviousPlayer.Frame, _simulation.Player.Frame, alpha);
+            _player.Show(frame, Mathf.Lerp(_simulation.PreviousPlayer.Height, _simulation.Player.Height, alpha), _simulation.PlanetRadius);
             _player.ShowInvulnerable(_simulation.InvulnerableTicksLeft);
+
+            // A cleared player stands idle through the Cleared camera; a failed attempt holds its pose under Try again, as before.
             _player.Animate(
-                PlayerClips.WalkingSpeed(_simulation.PreviousPlayer, _simulation.Player, _accumulator.Alpha),
-                PlayerClips.AnimatorSeconds(frameSeconds, Paused || IsAttemptOver));
-            _camera.Follow(frame.Up, _simulation.PlanetRadius);
+                cleared ? 0f : PlayerClips.WalkingSpeed(_simulation.PreviousPlayer, _simulation.Player, _accumulator.Alpha),
+                PlayerClips.AnimatorSeconds(frameSeconds, Paused || _simulation.IsFailed));
+            if (cleared)
+            {
+                _levelCleared.Advance(frameSeconds);
+                _camera.ShowPose(ClearedCamera.PoseAt(_levelCleared.Seconds, _leashPose, _clearedFraming, _simulation.Relief, _simulation.PlanetRadius));
+                _levelCleared.PlaceStars(_camera.View);
+            }
+            else
+            {
+                _camera.Follow(frame.Up, _simulation.PlanetRadius);
+            }
+
             _bubbles.Show(_simulation, _accumulator.Alpha);
             _effects.Advance(BubbleEffects.Seconds(frameSeconds, Paused));
             _rope.Show(_simulation.PreviousRope, _simulation.Rope, _accumulator.Alpha);
@@ -276,8 +296,13 @@ namespace Bubbling.Game.Levels
                 if (events[i].Type == LevelEventType.LevelCleared)
                 {
                     _progress.RecordClear(_definition.Id, _simulation.Stars);
-                    _levelCleared.Show(_simulation.Stars);
+                    _leashPose = _camera.LeashPose;
+                    _clearedFraming = ClearedCamera.Frame(
+                        _simulation.Player.Frame, _simulation.Player.Height, _simulation.PlanetRadius, _simulation.Relief, Screen.height > Screen.width);
+                    _levelCleared.Show(_simulation.Stars, _clearedFraming);
                     _pauseButton.SetVisible(false);
+                    _livesCounter.SetVisible(false);
+                    _bubbleCounter.SetVisible(false);
                     return true;
                 }
 

@@ -1,9 +1,13 @@
+using Bubbling.Simulation.Levels;
 using Bubbling.Simulation.Planets;
 using UnityEngine;
 
 namespace Bubbling.Game.Cameras
 {
-    /// <summary>The Leash camera: sits on a high sphere around the Planet, looks at its centre, and follows the player only once they move past the leash angle.</summary>
+    /// <summary>
+    /// The Leash camera: sits on a high sphere around the Planet, looks at its centre, and follows the player only once they move past the
+    /// leash angle. When the Level is cleared it is posed along the Cleared camera's path instead.
+    /// </summary>
     public sealed class LeashCamera : MonoBehaviour
     {
         [SerializeField] private float _leashDegrees = 18f;
@@ -13,6 +17,13 @@ namespace Bubbling.Game.Cameras
         [SerializeField] private Vector3 _sunOffsetEuler = new Vector3(25f, -30f, 0f);
 
         private Vector3 _anchor = Vector3.up;
+        private Camera _view;
+
+        /// <summary>The Camera this component moves, for projecting world points to the screen.</summary>
+        public Camera View => _view != null ? _view : _view = GetComponent<Camera>();
+
+        /// <summary>The Leash pose the camera is in now: looking at the Planet's centre, with the top of the screen along its up.</summary>
+        public CameraPose LeashPose => new CameraPose(transform.position, Vector3.zero, transform.up);
 
         /// <summary>The camera's right, for turning the stick into a walking direction.</summary>
         public Vector3 Right => transform.right;
@@ -32,6 +43,18 @@ namespace Bubbling.Game.Cameras
         {
             _anchor = SphereMath.Leash(_anchor, playerUp, _leashDegrees);
             Place(planetRadius, transform.up);
+        }
+
+        /// <summary>Puts the camera at <paramref name="pose"/>; the sun is left where the Leash view put it.</summary>
+        public void ShowPose(in CameraPose pose)
+        {
+            Vector3 forward = pose.LookAt - pose.Position;
+            if (forward.sqrMagnitude < SphereMath.Epsilon)
+            {
+                return;
+            }
+
+            transform.SetPositionAndRotation(pose.Position, Quaternion.LookRotation(forward, pose.Up));
         }
 
         private void Place(float planetRadius, Vector3 screenUpHint)
