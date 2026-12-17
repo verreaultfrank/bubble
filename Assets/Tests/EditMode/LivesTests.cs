@@ -57,17 +57,17 @@ namespace Bubbling.Tests.EditMode
             Assert.That(PlayerCapsule.Touches(player, bubble, PlanetRadius), Is.EqualTo(touches));
         }
 
-        [TestCase(0.80f, true)]
-        [TestCase(0.90f, false)]
+        [TestCase(1.25f, true)]
+        [TestCase(1.35f, false)]
         [Category("PrePush")]
         public void Bubble_TouchesThePlayer_WhenItsSphereReachesTheCapsuleSide(float gap, bool touches)
         {
-            // A Small Bubble (0.45 m) beside the capsule line, centre 1.25 m up: it touches within 0.45 + 0.4 = 0.85 m of the line.
+            // A Small Bubble (0.9 m) beside the capsule line, centre 1.25 m up: it touches within 0.9 + 0.4 = 1.3 m of the line.
             PlayerState player = StandingPlayer();
-            float centreRadius = PlanetRadius + 0.8f + BubbleRadii.For(BubbleSize.Small);
+            float centreRadius = PlanetRadius + 0.35f + BubbleRadii.For(BubbleSize.Small);
             float degrees = Mathf.Asin(gap / centreRadius) * Mathf.Rad2Deg;
             Vector3 up = Quaternion.AngleAxis(degrees, Vector3.right) * Vector3.up;
-            BubbleState bubble = SmallBubbleAt(up, 0.8f);
+            BubbleState bubble = SmallBubbleAt(up, 0.35f);
 
             Assert.That(PlayerCapsule.Touches(player, bubble, PlanetRadius), Is.EqualTo(touches));
         }

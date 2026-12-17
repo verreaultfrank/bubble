@@ -9,13 +9,13 @@ namespace Bubbling.Simulation.Bubbles
             switch (size)
             {
                 case BubbleSize.Small:
-                    return 0.45f;
+                    return 0.9f;
                 case BubbleSize.Medium:
-                    return 0.75f;
+                    return 1.5f;
                 case BubbleSize.Large:
-                    return 1.15f;
+                    return 2.3f;
                 default:
-                    return 1.6f;
+                    return 3.2f;
             }
         }
     }
