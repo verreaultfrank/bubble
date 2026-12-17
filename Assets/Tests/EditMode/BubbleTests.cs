@@ -54,6 +54,18 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
+        public void ArtReferenceRadii_MatchBubbleRadii()
+        {
+            // BubbleKitBuilder.Radii sizes the pop and split effects and the reference scene; read by name, as no assembly may reference Bubbling.Art.Editor.
+            System.Type builder = System.Type.GetType("Bubbling.Art.Editor.BubbleKitBuilder, Bubbling.Art.Editor");
+            Assert.That(builder, Is.Not.Null, "BubbleKitBuilder is missing");
+            var radii = (float[])builder.GetField("Radii").GetValue(null);
+
+            Assert.That(radii, Is.EqualTo(new[] { BubbleRadii.For(BubbleSize.Small), BubbleRadii.For(BubbleSize.Medium), BubbleRadii.For(BubbleSize.Large), BubbleRadii.For(BubbleSize.Giant) }));
+        }
+
+        [Test]
+        [Category("PrePush")]
         public void Bubble_Spawns_AtItsApex_AtItsArcAndBearingFromThePlayerStart()
         {
             LevelDefinition definition = LevelFixtures.MakeDefinition(
