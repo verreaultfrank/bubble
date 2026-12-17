@@ -27,6 +27,9 @@ namespace Bubbling.Game.Audio
         [Tooltip("Played when the player taps Try again.")]
         [SerializeField] private AudioClip _tryAgain;
 
+        [Tooltip("The Star chimes of the Cleared camera, one per Star slot left to right, rising in pitch (#171).")]
+        [SerializeField] private AudioClip[] _starChimes = new AudioClip[0];
+
         [Tooltip("Played for taps on menu buttons.")]
         [SerializeField] private AudioClip _uiTap;
 
@@ -59,6 +62,12 @@ namespace Bubbling.Game.Audio
 
         /// <summary>The Try again sound.</summary>
         public AudioClip TryAgain => _tryAgain;
+
+        /// <summary>The chime of Star slot <paramref name="index"/>, 0 for the leftmost; null when there is none.</summary>
+        public AudioClip StarChime(int index)
+        {
+            return index >= 0 && index < _starChimes.Length ? _starChimes[index] : null;
+        }
 
         /// <summary>The menu button tap.</summary>
         public AudioClip UiTap => _uiTap;

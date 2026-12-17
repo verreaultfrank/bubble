@@ -1,3 +1,4 @@
+using Bubbling.Game.Audio;
 using Bubbling.Game.Text;
 using Bubbling.Simulation.Levels;
 using UnityEngine;
@@ -10,7 +11,7 @@ namespace Bubbling.Game.Hud
     /// The Level cleared end state, played by the Cleared camera's timeline (docs/level-framework.md, UI flow: Level end): the title at the
     /// top of the screen once the camera is framed, the attempt's 1 to 3 Stars (earned ones lit, the rest dim) popping up one at a time
     /// beside the player, and last the Back to map button; Space and Enter also press it. A tap, Space or Enter before then skips to the
-    /// end state without pressing Back to map. The Star slots are HUD images pinned each frame over their spot in the world, sized as
+    /// end state without pressing Back to map. Each lit Star chimes as it starts to appear; a skip plays no chime. The Star slots are HUD images pinned each frame over their spot in the world, sized as
     /// 0.7 m across there. Nothing of it shows during play. Placeholder look until the UI art lands.
     /// </summary>
     public sealed class LevelClearedScreen : MonoBehaviour
@@ -28,15 +29,18 @@ namespace Bubbling.Game.Hud
         [Tooltip("Colour of a Star slot not earned.")]
         [SerializeField] private Color _notEarned = new Color(1f, 1f, 1f, 0.25f);
 
+        private AudioService _audio;
         private ClearedFraming _framing;
+        private int _lit;
         private int _skippedOnFrame = -1;
 
         /// <summary>Seconds since the clear tick, as far as the timeline goes; jumps to the end state on a skip.</summary>
         public float Seconds { get; private set; }
 
-        /// <summary>Hidden, with its title and button label from the Strings table.</summary>
-        public void Prepare()
+        /// <summary>Hidden, with its title and button label from the Strings table; the Star chimes play through <paramref name="audio"/>.</summary>
+        public void Prepare(AudioService audio)
         {
+            _audio = audio;
             _title.text = Strings.LevelCleared;
             _backToMap.Prepare(Strings.BackToMap);
 
@@ -53,6 +57,7 @@ namespace Bubbling.Game.Hud
         public void Show(int stars, in ClearedFraming framing)
         {
             _framing = framing;
+            _lit = stars;
             Seconds = 0f;
             for (int i = 0; i < _stars.Length; i++)
             {
@@ -71,7 +76,16 @@ namespace Bubbling.Game.Hud
                 return;
             }
 
+            float from = Seconds;
             Seconds = Mathf.Min(Seconds + Mathf.Max(0f, seconds), ClearedCamera.BackToMapAt);
+            for (int i = 0; i < _lit && i < _stars.Length; i++)
+            {
+                if (_audio != null && ClearedCamera.StarStartsBetween(from, Seconds, i))
+                {
+                    _audio.PlayStarChime(i);
+                }
+            }
+
             ShowTimeline();
         }
 

@@ -181,6 +181,36 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
+        public void ClearedCamera_EachStarSlotStarts_InExactlyOneFrameOfTheTimeline_AndASkipStartsNone()
+        {
+            for (int i = 0; i < StarRules.MaxStars; i++)
+            {
+                Assert.That(ClearedCamera.StarStartsAt(i), Is.EqualTo(1.15f + 0.3f * i).Within(Tolerance));
+
+                int starts = 0;
+                float seconds = 0f;
+                while (seconds < ClearedCamera.BackToMapAt)
+                {
+                    float next = Mathf.Min(seconds + 1f / 60f, ClearedCamera.BackToMapAt);
+                    if (ClearedCamera.StarStartsBetween(seconds, next, i))
+                    {
+                        starts++;
+                        Assert.That(ClearedCamera.StarScale(seconds, i), Is.EqualTo(0f), $"slot {i} chimes on the frame it starts to appear");
+                        Assert.That(ClearedCamera.StarScale(next + 1e-4f, i), Is.GreaterThan(0f));
+                    }
+
+                    seconds = next;
+                }
+
+                Assert.That(starts, Is.EqualTo(1), $"slot {i} starts once, so its chime plays once");
+
+                // A skip jumps Seconds straight to the end state; the steps after it never cross a start.
+                Assert.That(ClearedCamera.StarStartsBetween(ClearedCamera.BackToMapAt, ClearedCamera.BackToMapAt, i), Is.False);
+            }
+        }
+
+        [Test]
+        [Category("PrePush")]
         public void ClearedCamera_TitleShowsAt1Point15Seconds_AndBackToMapAt2Point05Seconds()
         {
             Assert.That(ClearedCamera.ShowsTitle(1.14f), Is.False);

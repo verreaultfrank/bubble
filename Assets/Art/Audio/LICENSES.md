@@ -1,6 +1,6 @@
 # Audio licenses
 
-Every file in `Assets/Art/Audio/` is under **CC0 1.0 Universal (public domain dedication)**: commercial use in a paid app is allowed, and no attribution is required. Crediting Kenney (www.kenney.nl) is optional.
+Every downloaded file in `Assets/Art/Audio/` is under **CC0 1.0 Universal (public domain dedication)**: commercial use in a paid app is allowed, and no attribution is required. Crediting Kenney (www.kenney.nl) is optional.
 
 - License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) ([legal code](https://creativecommons.org/publicdomain/zero/1.0/legalcode))
 - Downloaded 2026-12-11 from the OpenGameArt pages below (Ticket #53).
@@ -19,6 +19,16 @@ Every file in `Assets/Art/Audio/` is under **CC0 1.0 Universal (public domain de
 | `level_cleared.ogg` | Level cleared | `OGG/jingles_PIZZA/jingles_PIZZA02.ogg` in `jingleSounds_Kenney.zip` (Music Jingles) | https://opengameart.org/content/85-short-music-jingles (also https://kenney.nl/assets/music-jingles) | Kenney | CC0 1.0 |
 | `try_again.ogg` | Try again | `OGG/jingles_PIZZA/jingles_PIZZA01.ogg` in `jingleSounds_Kenney.zip` (Music Jingles) | https://opengameart.org/content/85-short-music-jingles | Kenney | CC0 1.0 |
 | `ui_tap.ogg` | UI tap | `Audio/click_001.ogg` in `kenney_interfaceSounds.zip` (Interface Sounds) | https://opengameart.org/content/interface-sounds | Kenney | CC0 1.0 |
+
+### Made in-house
+
+| File | Event | How it is made | Author | License |
+|---|---|---|---|---|
+| `star_chime_1.ogg` | Star chime, slot 1 (C6) | Synthesized by `tools/audio/star_chime.py` (Python standard library, encoded with ffmpeg libvorbis q6); no samples, nothing downloaded. Ticket #171 | Bubbling Bubble project | Original work, owned by the project; no attribution needed |
+| `star_chime_2.ogg` | Star chime, slot 2 (E6) | Same script | Bubbling Bubble project | Original work, owned by the project |
+| `star_chime_3.ogg` | Star chime, slot 3 (G6) | Same script | Bubbling Bubble project | Original work, owned by the project |
+
+Rebuild them with `python tools/audio/star_chime.py`; the script overwrites the three files in place.
 
 ## Music (`Music/`)
 
