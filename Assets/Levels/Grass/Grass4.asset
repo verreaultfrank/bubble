@@ -19,56 +19,48 @@ MonoBehaviour:
     _bearingDegrees: 60
     _headingDegrees: 0
     _length: 0
-    _radius: 10.5
-    _height: 1.5
+    _radius: 5.25
+    _height: 0.9
     _blocking: 0
   - _shape: 0
     _arcDegrees: 45
     _bearingDegrees: 300
     _headingDegrees: 0
     _length: 0
-    _radius: 10.5
-    _height: 1.5
+    _radius: 5.25
+    _height: 0.9
     _blocking: 0
   - _shape: 1
     _arcDegrees: 95
     _bearingDegrees: 0
     _headingDegrees: 90
-    _length: 30
-    _radius: 6
-    _height: 0.8
+    _length: 15
+    _radius: 3
+    _height: 0.5
     _blocking: 0
   - _shape: 2
     _arcDegrees: 100
     _bearingDegrees: 180
     _headingDegrees: 90
-    _length: 30
-    _radius: 8
-    _height: 1
+    _length: 15
+    _radius: 4
+    _height: 0.6
     _blocking: 0
   - _shape: 0
     _arcDegrees: 150
     _bearingDegrees: 90
     _headingDegrees: 0
     _length: 0
-    _radius: 12
-    _height: 1.2
+    _radius: 6
+    _height: 0.7
     _blocking: 0
   - _shape: 0
     _arcDegrees: 150
     _bearingDegrees: 270
     _headingDegrees: 0
     _length: 0
-    _radius: 12
-    _height: 1.2
-    _blocking: 0
-  - _shape: 0
-    _arcDegrees: 40
-    _bearingDegrees: 300
-    _headingDegrees: 0
-    _length: 0
     _radius: 6
-    _height: 1
+    _height: 0.7
     _blocking: 0
   _bubbleSpawns:
   - _kind: {fileID: 11400000, guid: fb66e2f0b63c4f6b8c04a7e16b9c4897, type: 2}
@@ -81,7 +73,7 @@ MonoBehaviour:
     _size: 2
     _arcDegrees: 70
     _bearingDegrees: 120
-    _headingDegrees: 160
+    _headingDegrees: 150
     _speedStep: 1
   - _kind: {fileID: 11400000, guid: fb66e2f0b63c4f6b8c04a7e16b9c4897, type: 2}
     _size: 1
