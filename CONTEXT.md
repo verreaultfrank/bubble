@@ -23,7 +23,7 @@ A themed set of levels with its own Planet look and rules: Grass, Earth, Wind, W
 One handcrafted bubble-clearing challenge on a Planet, belonging to one Environment. Numbered 1 to 6 within its Environment; its Environment and number are its `LevelId`, which sets the linear unlock order and keys its saved progress.
 
 **Aim angle**:
-The fixed direction the Rope fires in: almost straight up, about 80° above the horizon, leaning toward the player's facing. The player cannot adjust it; the right thumb only fires (decided in prototype #9, replacing the continuous aim from #10).
+The fixed direction the Rope is thrown in: 45° above the horizon, toward the player's facing (#163; it was 80° from prototype #9). The player cannot adjust it; the right thumb only fires (decided in prototype #9, replacing the continuous aim from #10).
 
 **Relief**:
 The topography of a Planet (hills, ridges, valleys), authored as height data. A level-design tool, not just decoration. Relief that blocks or bounces gameplay objects must look different from decorative relief.
@@ -53,7 +53,7 @@ The gated screen holding Restore purchases, privacy policy, support contact, Rat
 The earlier Unity/Netcode experiment in this repo (swords, shotgun, grass). Archived by tag, not built upon.
 
 **Rope**:
-The default Weapon: the player's projectile (the "harpoon"). Grows along the Aim angle, pops the first Bubble it touches and retracts; also retracts at its maximum length or on blocking Relief. One Rope at a time. Range belongs to the Weapon; Levels do not override it (#12).
+The default Weapon: the player's projectile (the "harpoon", the "grapplin"). Its tip is thrown along the Aim angle and falls in an arc to the ground ahead; the trail behind it, drawn as a seeded zigzag, is the Rope. A Bubble touching any part of it pops, and it retracts; it also retracts when the tip reaches any ground or at its maximum length (`docs/design/grass-levels.md`, The Rope). One Rope at a time. Range belongs to the Weapon; Levels do not override it (#12).
 
 **Bubble invariants**:
 Rules true for every Bubble in every Environment: the Rope can always pop it (temporary immunity is allowed only with a visible tell), touching the player always costs a life, and every Level is winnable with a finite number of Bubbles. Beyond the Level 1 baseline (4 sizes, 1-to-2 split, fixed-apex bounce), Bubble behavior is open-ended and set per Level or Environment.
@@ -65,7 +65,7 @@ The player has 3 per Level attempt, reset at each Level start. A hit gives 1.5 s
 The player's equipped item in each of three Slots (Weapon, Boots, Skill), chosen before each Level. Every Slot has a default; items are earned through the campaign, never sold; a Level may force or lock items and introduces new items at its start. Every Level is winnable with the Loadout it allows.
 
 **Star**:
-The Level result, shown only at the end: 1 for clearing, 2 for clearing without losing a life, 3 for that within the Level's Par time. Stars never gate progress.
+The Level result, shown only at the end, beside the player by the Cleared camera: 1 for clearing, 2 for clearing without losing a life, 3 for that within the Level's Par time. Stars never gate progress.
 
 **Par time**:
 The per-Level time target for the third Star. Never causes failure. Set at 1.5 times the Level's Fast-run target, rounded up to 5 s (`docs/design/grass-levels.md`).
@@ -100,11 +100,17 @@ The HUD arrow at the screen's edge shown when no Bubble is on screen. It points 
 **Pause**:
 Stops the Simulation stepping, with no catch-up on resume, so the attempt continues exactly where it stopped. The HUD's pause button (or Escape, the Android back button) opens the pause menu: Resume, Try again and Back to map. The game also pauses when the app goes to the background.
 
+**Cleared camera**:
+The camera move when a Level is cleared: it rushes from the Leash view down to the player in 0.9 s, and the Stars appear beside them with the Back to map button (`docs/level-framework.md`, UI flow: Level end).
+
+**Impact offset**:
+How far from a Bubble's centre the Rope strikes it, from 0 (dead centre) to 1 (grazing the rim), measured against the Rope's motion relative to the Bubble. A centre hit fans the split children wide; a graze keeps them close to the parent's path (`docs/design/bubbles.md`, 1.5).
+
 **Leash camera**:
 The gameplay camera. It sits on a high sphere around the Planet, looks at the Planet's centre, and follows the player only once they move past a leash angle. Inherited from the Legacy prototype and chosen in prototype #9.
 
 **Bubble shadow**:
-A blob shadow drawn straight under each Bubble on the Planet surface, so the player can line up under it. There are no real-time light shadows in gameplay; they confuse alignment.
+A blob shadow drawn straight under each Bubble on the Planet surface, so the player can see where it is over the ground and line up a throw at it. There are no real-time light shadows in gameplay; they confuse alignment.
 
 **Signature mechanic**:
 The one system an Environment is built around (Grass: baseline rules, Earth: Relief, Wind: gusts and wind zones, Water: water zones and ice, Fire: hazards that hinder, Final: remixes). Each Environment except Grass and Final also adds one new Bubble behavior at its Level 1. Details: `docs/level-framework.md`.
@@ -165,7 +171,7 @@ The data asset holding one Level's gameplay: Planet radius step, Relief features
 One authored piece of Relief in a LevelDefinition: hill, ridge, valley or crater, with a blocking flag. The Planet's height is the sum of its features.
 
 **Blocking Relief**:
-Relief features with the blocking flag on. A wall to Bubbles (they turn back) and to the Rope (it retracts); the player still walks over it. Baked into its own material slot of the Planet mesh so it gets the blocking look. Non-blocking Relief only shapes the ground.
+Relief features with the blocking flag on. A wall to Bubbles (they turn back); the player still walks over it. The Rope stops on any ground, blocking or not (#163). Baked into its own material slot of the Planet mesh so it gets the blocking look. Non-blocking Relief only shapes the ground.
 
 **Bubble kind**:
 A family of Bubble behavior (baseline, Clay, Soap, Droplet, Ice Droplet, Ember, Cooled Ember...): a tuning asset plus optional behavior code in the Simulation. Each kind's rules are in the Bubble behavior catalog, `docs/design/bubbles.md`.
