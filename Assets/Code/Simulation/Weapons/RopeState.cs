@@ -2,16 +2,20 @@ using UnityEngine;
 
 namespace Bubbling.Simulation.Weapons
 {
-    /// <summary>The Rope at one tick: a straight segment from where it was fired, growing along the Aim angle. Inactive when no Rope is out.</summary>
+    /// <summary>
+    /// The Rope at one tick: a tip flying like a thrown ball and the trail it has drawn from the fire point, the first PointCount points of
+    /// its RopeTrail. Inactive when no Rope is out. A state reads its shot's trail, so it is valid only until the next shot is fired.
+    /// </summary>
     public readonly struct RopeState
     {
-        /// <summary>Creates an active Rope.</summary>
-        public RopeState(Vector3 origin, Vector3 direction, float length)
+        /// <summary>Creates an active Rope that has laid down the first <paramref name="pointCount"/> points of <paramref name="trail"/>.</summary>
+        public RopeState(RopeTrail trail, int pointCount, Vector3 tipVelocity, int seed)
         {
             IsActive = true;
-            Origin = origin;
-            Direction = direction;
-            Length = length;
+            Trail = trail;
+            PointCount = pointCount;
+            TipVelocity = tipVelocity;
+            Seed = seed;
         }
 
         /// <summary>No Rope out.</summary>
@@ -20,16 +24,37 @@ namespace Bubbling.Simulation.Weapons
         /// <summary>Whether a Rope is out.</summary>
         public bool IsActive { get; }
 
-        /// <summary>The world position the Rope grows from; it stays where it was fired.</summary>
-        public Vector3 Origin { get; }
+        /// <summary>The shot's trail; read only its first PointCount points.</summary>
+        public RopeTrail Trail { get; }
 
-        /// <summary>The unit world direction the Rope grows in.</summary>
-        public Vector3 Direction { get; }
+        /// <summary>How many trail points this Rope has, the fire point and the tip included.</summary>
+        public int PointCount { get; }
 
-        /// <summary>The Rope's length in metres.</summary>
-        public float Length { get; }
+        /// <summary>The tip's velocity in m/s, after this tick's Rope gravity.</summary>
+        public Vector3 TipVelocity { get; }
+
+        /// <summary>The shot's zigzag seed, from the Level and the tick it was fired (RopeZigzag).</summary>
+        public int Seed { get; }
+
+        /// <summary>The world position the Rope was fired from; it stays where it was fired.</summary>
+        public Vector3 Origin => Trail.Point(0);
 
         /// <summary>The world position of the Rope's tip.</summary>
-        public Vector3 Tip => Origin + (Direction * Length);
+        public Vector3 Tip => Trail.Point(PointCount - 1);
+
+        /// <summary>The trail's length from the fire point to the tip, in metres.</summary>
+        public float Length => Trail.LengthAt(PointCount - 1);
+
+        /// <summary>The trail point at <paramref name="index"/>, 0 being the fire point.</summary>
+        public Vector3 Point(int index)
+        {
+            return Trail.Point(index);
+        }
+
+        /// <summary>The trail length from the fire point to the point at <paramref name="index"/>, in metres.</summary>
+        public float LengthAt(int index)
+        {
+            return Trail.LengthAt(index);
+        }
     }
 }

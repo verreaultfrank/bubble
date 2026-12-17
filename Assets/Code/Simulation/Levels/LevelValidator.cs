@@ -30,6 +30,12 @@ namespace Bubbling.Simulation.Levels
         /// <summary>How long a player who never moves must go untouched: 8 s at 60 Hz (docs/design/grass-levels.md, Safety rules).</summary>
         public const int StillPlayerUntouchedTicks = 8 * SimulationClock.TicksPerSecond;
 
+        /// <summary>
+        /// The longest a bounce may last: the arcing Rope is at most about 6 m high, so every Bubble must bring its lowest point back
+        /// through it this often (docs/design/bubbles.md, 1.9, Rope reach).
+        /// </summary>
+        public const float MaxBounceSeconds = 4f;
+
         private const int MaxBubbleSize = (int)BubbleSize.Giant;
 
         /// <summary>True for a dev test Level, which the content checks skip.</summary>
@@ -90,7 +96,6 @@ namespace Bubbling.Simulation.Levels
                 failures.Add(new LevelValidationFailure(path, LevelCheck.SpawnsClearOfRelief, "the player start is on blocking Relief; move the feature off the start or turn its blocking off"));
             }
 
-            float ropeReach = RopeReach(weapon);
             bool allFinite = true;
             for (int i = 0; i < spawns.Count; i++)
             {
@@ -111,7 +116,7 @@ namespace Bubbling.Simulation.Levels
                 }
 
                 CheckClearOfRelief(spawn, name, path, relief, planetRadius, failures);
-                CheckWinnable(spawn, name, path, boots.TopSpeed, ropeReach, failures);
+                CheckWinnable(spawn, name, path, boots.TopSpeed, failures);
             }
 
             // A spawn with no kind or no split rule cannot be simulated; FiniteBubbles has already failed it.
@@ -249,10 +254,10 @@ namespace Bubbling.Simulation.Levels
             }
         }
 
-        /// <summary>How high above the ground the player stands on a Weapon's Rope reaches, in metres.</summary>
-        public static float RopeReach(RopeTuning weapon)
+        /// <summary>How long one bounce of a kind's Bubble of a size lasts, ground to ground, in seconds.</summary>
+        public static float BounceSeconds(BubbleKind kind, BubbleSize size)
         {
-            return weapon.FireHeight + weapon.MaxLength * Mathf.Sin(weapon.AimDegrees * Mathf.Deg2Rad);
+            return 2f * Mathf.Sqrt(2f * kind.Apex(size) / kind.BounceGravity);
         }
 
         // Without a kind or with a size outside 1 to 4 there is no split rule, so the pops to clear are unknown.
@@ -289,19 +294,18 @@ namespace Bubbling.Simulation.Levels
             }
         }
 
-        // The spawn and every child it splits into must be under the Rope's reach at apex, and slower than the player.
-        private static void CheckWinnable(BubbleSpawn spawn, string name, string path, float playerTopSpeed, float ropeReach, List<LevelValidationFailure> failures)
+        // The spawn and every child it splits into must come back down through the Rope's arc often enough, and be slower than the player.
+        private static void CheckWinnable(BubbleSpawn spawn, string name, string path, float playerTopSpeed, List<LevelValidationFailure> failures)
         {
             for (int size = 1; size <= (int)spawn.Size; size++)
             {
-                var bubbleSize = (BubbleSize)size;
-                float top = spawn.Kind.Apex(bubbleSize) + 2f * BubbleRadii.For(bubbleSize);
-                if (top > ropeReach)
+                float bounce = BounceSeconds(spawn.Kind, (BubbleSize)size);
+                if (bounce > MaxBounceSeconds)
                 {
                     failures.Add(new LevelValidationFailure(
                         path,
                         LevelCheck.WinnableLoadout,
-                        name + ": a size-" + size + " Bubble's top at apex is " + top + " m, above the Rope's reach of " + ropeReach + " m"));
+                        name + ": a size-" + size + " Bubble's bounce lasts " + bounce + " s, longer than the " + MaxBounceSeconds + " s within which it must come back down through the Rope's arc"));
                 }
             }
 

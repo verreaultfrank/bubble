@@ -55,6 +55,9 @@ The earlier Unity/Netcode experiment in this repo (swords, shotgun, grass). Arch
 **Rope**:
 The default Weapon: the player's projectile (the "harpoon", the "grapplin"). Its tip is thrown along the Aim angle and falls in an arc to the ground ahead; the trail behind it, drawn as a seeded zigzag, is the Rope. A Bubble touching any part of it pops, and it retracts; it also retracts when the tip reaches any ground or at its maximum length (`docs/design/grass-levels.md`, The Rope). One Rope at a time. Range belongs to the Weapon; Levels do not override it (#12).
 
+**Tip hit** / **Trail hit**:
+Where the Rope touched the Bubble it popped. A tip hit is on the piece of Rope grown that tick and carries the tip's velocity; a trail hit is on Rope drawn on an earlier tick, which lies still, so its Rope velocity is zero (`docs/design/bubbles.md`, 1.5.1). The Simulation reports it as a `RopeTouch`, with the hit point on the smooth arc.
+
 **Bubble invariants**:
 Rules true for every Bubble in every Environment: the Rope can always pop it (temporary immunity is allowed only with a visible tell), touching the player always costs a life, and every Level is winnable with a finite number of Bubbles. Beyond the Level 1 baseline (4 sizes, 1-to-2 split, fixed-apex bounce), Bubble behavior is open-ended and set per Level or Environment.
 
