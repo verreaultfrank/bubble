@@ -46,6 +46,17 @@ namespace Bubbling.Art.Editor
         // The placeholder dressing #48 put on each Planet.
         private static readonly string[] Placeholders = { "Stone", "Flower" };
 
+        /// <summary>The tallest a prop may stand, in metres, so on the Leash camera none hides a Bubble shadow (grass-levels.md, Level data, #183).</summary>
+        public const float MaxPropHeight = 1f;
+
+        // Each prop's height in metres at scale 1 (tools/blender/grass_kit.py): a prop's scale is capped to MaxPropHeight.
+        private static readonly Dictionary<string, float> Heights = new Dictionary<string, float>
+        {
+            [Pink] = 0.86f,
+            [Yellow] = 0.86f,
+            [Bush] = 1.3f,
+        };
+
         // Each prop's footprint radius in metres at scale 1, for spacing.
         private static readonly Dictionary<string, float> Footprints = new Dictionary<string, float>
         {
@@ -55,7 +66,7 @@ namespace Bubbling.Art.Editor
         };
 
         // The Planet radius of each PlanetRadiusStep (Small, Medium, Large), as Bubbling.Simulation.Levels.PlanetRadii.
-        private static readonly float[] PlanetRadii = { 12f, 20f, 30f };
+        private static readonly float[] PlanetRadii = { 6f, 10f, 15f };
 
         // Each Level's own layout. No Trees: the camera looks straight down on the player, who walks anywhere, and a canopy
         // would hide them. No Mushrooms: from that camera their red caps read as the player's red cap (#51 moved the Bubble off
@@ -63,43 +74,45 @@ namespace Bubbling.Art.Editor
         // A flower is about 550 triangles and a bush 1,150, so flowers carry most of the look.
         private static readonly Layout[] Layouts =
         {
-            // Grass 1, Introduce, large and flat: drifts of flowers, a few lone bushes, one ring of yellow flowers.
-            new Layout(1, 1101, 6f,
-                new Drift(Spot.Anywhere, 4, 5, 6, 2.4f, 0.95f, 1.15f, Pink, Pink, Yellow),
-                new Drift(Spot.Anywhere, 3, 4, 5, 2.2f, 0.95f, 1.1f, Yellow, Yellow, Pink),
-                new Drift(Spot.Anywhere, 4, 1, 1, 0f, 0.75f, 0.85f, Bush),
-                new Drift(Spot.Anywhere, 1, 8, 8, 1.4f, 0.95f, 1.05f, Yellow) { Ring = true }),
+            // #183 halved every Planet, so each Level keeps its props per square metre: about a quarter of the props it had
+            // (Grass 6, from the 20 m to the 15 m Planet, about 56 %). No prop within 2.5 m of the start or on a spawn point.
 
-            // Grass 2, Practice, gently rolling: bushes crown the three tallest hills, flowers ring their feet, yellow drifts
-            // between. Five hills since #167; dressing all of them was 51,636 triangles, so the lower two stay bare.
-            new Layout(2, 1202, 6f,
-                new Drift(Spot.HillTop, 1, 2, 2, 1.8f, 0.75f, 0.85f, Bush) { Hills = 3 },
-                new Drift(Spot.HillFoot, 1, 8, 8, 0f, 0.95f, 1.1f, Pink, Yellow) { Hills = 3 },
-                new Drift(Spot.Anywhere, 4, 3, 4, 2f, 0.95f, 1.1f, Yellow)),
+            // Grass 1, Introduce, large and flat: two drifts of flowers, a lone bush, one ring of yellow flowers.
+            new Layout(1, 1101, 3f,
+                new Drift(Spot.Anywhere, 1, 3, 4, 2.4f, 0.95f, 1.15f, Pink, Pink, Yellow),
+                new Drift(Spot.Anywhere, 1, 2, 3, 2.2f, 0.95f, 1.1f, Yellow, Yellow, Pink),
+                new Drift(Spot.Anywhere, 1, 1, 1, 0f, 0.7f, 0.75f, Bush),
+                new Drift(Spot.Anywhere, 1, 6, 6, 1.4f, 0.95f, 1.05f, Yellow) { Ring = true }),
 
-            // Grass 3, Twist, small Planet: sparse, so the far side stays readable as it comes round; rings of pink flowers.
-            new Layout(3, 1303, 4f,
-                new Drift(Spot.Anywhere, 2, 6, 6, 1.1f, 0.85f, 0.95f, Pink) { Ring = true },
-                new Drift(Spot.Anywhere, 3, 3, 3, 1.3f, 0.85f, 1f, Yellow, Pink),
-                new Drift(Spot.Anywhere, 2, 1, 1, 0f, 0.65f, 0.75f, Bush)),
+            // Grass 2, Practice, gently rolling: flowers ring the feet of the two tallest hills, where Bubbles A and B start, so
+            // their tops stay bare; bushes crown the next two, H4 and H5. A yellow drift between.
+            new Layout(2, 1202, 3f,
+                new Drift(Spot.HillTop, 1, 1, 1, 0.9f, 0.7f, 0.75f, Bush) { Hills = 4 },
+                new Drift(Spot.HillFoot, 1, 4, 4, 0f, 0.95f, 1.1f, Pink, Yellow) { Hills = 2 },
+                new Drift(Spot.Anywhere, 1, 2, 3, 2f, 0.95f, 1.1f, Yellow)),
 
-            // Grass 4, Remix: a bush on each of the two tall hills ahead, rings of flowers round their feet, pink drifts. The
-            // lower far-side hills (#167) stay bare, to keep under the cap.
-            new Layout(4, 1404, 5f,
-                new Drift(Spot.HillTop, 1, 1, 1, 0f, 0.8f, 0.9f, Bush) { Hills = 2 },
-                new Drift(Spot.HillFoot, 1, 9, 9, 0f, 0.95f, 1.05f, Yellow) { Hills = 2 },
-                new Drift(Spot.Anywhere, 5, 3, 4, 1.8f, 0.95f, 1.1f, Pink, Pink, Yellow),
-                new Drift(Spot.Anywhere, 2, 1, 1, 0f, 0.7f, 0.8f, Bush)),
+            // Grass 3, Twist, small Planet: sparse, so the far side stays readable as it comes round; a ring of pink flowers.
+            new Layout(3, 1303, 2.5f,
+                new Drift(Spot.Anywhere, 1, 4, 4, 1.1f, 0.85f, 0.95f, Pink) { Ring = true },
+                new Drift(Spot.Anywhere, 1, 2, 2, 1.3f, 0.85f, 1f, Yellow, Pink),
+                new Drift(Spot.Anywhere, 1, 1, 1, 0f, 0.65f, 0.7f, Bush)),
+
+            // Grass 4, Remix: a bush on each of the two tall hills ahead, a few flowers round their feet, a pink drift. The
+            // lower far-side hills (#167) stay bare.
+            new Layout(4, 1404, 2.5f,
+                new Drift(Spot.HillTop, 1, 1, 1, 0f, 0.7f, 0.75f, Bush) { Hills = 2 },
+                new Drift(Spot.HillFoot, 1, 3, 3, 0f, 0.95f, 1.05f, Yellow) { Hills = 2 },
+                new Drift(Spot.Anywhere, 1, 2, 3, 1.8f, 0.95f, 1.1f, Pink, Pink, Yellow)),
 
             // Grass 5, Pressure, many Bubbles: low, small flower tufts only, so the ground and every Bubble shadow stay clear.
-            new Layout(5, 1505, 5f,
-                new Drift(Spot.Anywhere, 10, 2, 3, 1.1f, 0.85f, 0.95f, Yellow, Pink)),
+            new Layout(5, 1505, 2.5f,
+                new Drift(Spot.Anywhere, 3, 2, 3, 1.1f, 0.85f, 0.95f, Yellow, Pink)),
 
             // Grass 6, Finale: a showpiece garland of flowers in a ring round the player start, bushes just outside it.
-            new Layout(6, 1606, 5f,
-                new Drift(Spot.Garland, 1, 32, 32, 14f, 0.95f, 1.1f, Pink, Yellow),
-                new Drift(Spot.Garland, 1, 6, 6, 16.4f, 0.75f, 0.8f, Bush),
-                new Drift(Spot.Anywhere, 2, 3, 4, 1.6f, 0.9f, 1.05f, Yellow, Pink)),
+            new Layout(6, 1606, 2.5f,
+                new Drift(Spot.Garland, 1, 18, 18, 10.5f, 0.95f, 1.1f, Pink, Yellow),
+                new Drift(Spot.Garland, 1, 3, 3, 12.3f, 0.7f, 0.75f, Bush),
+                new Drift(Spot.Anywhere, 1, 3, 4, 1.6f, 0.9f, 1.05f, Yellow, Pink)),
         };
 
         private enum Spot
@@ -201,7 +214,7 @@ namespace Bubbling.Art.Editor
                 }
             }
 
-            List<Placement> placements = Lay(layout, planetRadius, Hills(definition, planetRadius), planetMesh);
+            List<Placement> placements = Lay(layout, planetRadius, Hills(definition, planetRadius), Spawns(definition), planetMesh);
             Mesh expected = Combine(placements, planetRadius, $"Grass{layout.Level}_Dressing");
             // Kept as counts only: opening the next scene unloads a mesh that is not an asset.
             int triangles = expected.triangles.Length / 3;
@@ -487,6 +500,38 @@ namespace Bubbling.Art.Editor
                 .ToList();
         }
 
+        // Each Bubble spawn's point on the unit sphere and its Bubble's radius (BubbleKitBuilder.Radii), so no prop stands on it.
+        private static List<(Vector3 point, float radius)> Spawns(SerializedObject definition)
+        {
+            var spawns = new List<(Vector3, float)>();
+            SerializedProperty list = definition.FindProperty("_bubbleSpawns");
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                SerializedProperty spawn = list.GetArrayElementAtIndex(i);
+                int size = Mathf.Clamp(spawn.FindPropertyRelative("_size").intValue, 1, BubbleKitBuilder.Radii.Length);
+                spawns.Add((
+                    AlongGreatCircle(spawn.FindPropertyRelative("_bearingDegrees").floatValue, spawn.FindPropertyRelative("_arcDegrees").floatValue),
+                    BubbleKitBuilder.Radii[size - 1]));
+            }
+
+            return spawns;
+        }
+
+        // True when a prop would stand under a Bubble spawn: within the Bubble's radius plus the prop's footprint of its point.
+        private static bool OnSpawn(List<(Vector3 point, float radius)> spawns, string prefab, float scale, Vector3 direction, float planetRadius)
+        {
+            float footprint = Footprints[prefab] * scale;
+            foreach ((Vector3 point, float radius) in spawns)
+            {
+                if (Vector3.Angle(direction, point) * Mathf.Deg2Rad * planetRadius < radius + footprint)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static Vector3 AlongGreatCircle(float bearingDegrees, float arcDegrees)
         {
             Vector3 bearing = Quaternion.AngleAxis(bearingDegrees, Vector3.up) * Vector3.forward;
@@ -494,7 +539,7 @@ namespace Bubbling.Art.Editor
             return ((Vector3.up * Mathf.Cos(arc)) + (bearing * Mathf.Sin(arc))).normalized;
         }
 
-        private static List<Placement> Lay(Layout layout, float planetRadius, List<(Vector3 centre, float angle)> hills, Mesh planetMesh)
+        private static List<Placement> Lay(Layout layout, float planetRadius, List<(Vector3 centre, float angle)> hills, List<(Vector3 point, float radius)> spawns, Mesh planetMesh)
         {
             var random = new System.Random(layout.Seed);
             var placements = new List<Placement>();
@@ -515,14 +560,14 @@ namespace Bubbling.Art.Editor
                         for (int i = 0; i < count; i++)
                         {
                             string prefab = drift.Prefabs[random.Next(drift.Prefabs.Length)];
-                            float scale = Mathf.Lerp(drift.MinScale, drift.MaxScale, (float)random.NextDouble());
+                            float scale = Mathf.Min(Mathf.Lerp(drift.MinScale, drift.MaxScale, (float)random.NextDouble()), MaxPropHeight / Heights[prefab]);
                             bool onRing = drift.Ring || drift.Spot == Spot.HillFoot || drift.Spot == Spot.Garland;
                             for (int attempt = 0; attempt < 16; attempt++)
                             {
                                 Vector3 direction = onRing
                                     ? OnRing(centre, spread, (i + ((float)random.NextDouble() * 0.3f)) / count, attempt, random)
                                     : Offset(centre, spread * Mathf.Sqrt((float)random.NextDouble()), (float)random.NextDouble() * 360f);
-                                if (Vector3.Angle(direction, Vector3.up) * Mathf.Deg2Rad < clearAngle || Crowded(placements, prefab, scale, direction, planetRadius))
+                                if (Vector3.Angle(direction, Vector3.up) * Mathf.Deg2Rad < clearAngle || Crowded(placements, prefab, scale, direction, planetRadius) || OnSpawn(spawns, prefab, scale, direction, planetRadius))
                                 {
                                     continue;
                                 }

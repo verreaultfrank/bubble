@@ -12,55 +12,55 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c0426a8cc66ffe040828d375f2eee519, type: 3}
   m_Name: Grass6
   m_EditorClassIdentifier: Bubbling.Simulation::Bubbling.Simulation.Levels.LevelDefinition
-  _planetRadiusStep: 1
+  _planetRadiusStep: 2
   _reliefFeatures:
   - _shape: 0
     _arcDegrees: 50
     _bearingDegrees: 90
     _headingDegrees: 0
     _length: 0
-    _radius: 12
-    _height: 2.5
+    _radius: 9
+    _height: 2.25
     _blocking: 0
   - _shape: 0
     _arcDegrees: 50
     _bearingDegrees: 270
     _headingDegrees: 0
     _length: 0
-    _radius: 12
-    _height: 2.5
+    _radius: 9
+    _height: 2.25
     _blocking: 0
   - _shape: 1
     _arcDegrees: 100
     _bearingDegrees: 180
     _headingDegrees: 90
-    _length: 35
-    _radius: 8
-    _height: 1.6
+    _length: 26
+    _radius: 6
+    _height: 1.45
     _blocking: 0
   - _shape: 2
     _arcDegrees: 125
     _bearingDegrees: 0
     _headingDegrees: 90
-    _length: 30
-    _radius: 9
-    _height: 1.8
+    _length: 22
+    _radius: 7
+    _height: 1.6
     _blocking: 0
   - _shape: 0
     _arcDegrees: 150
     _bearingDegrees: 120
     _headingDegrees: 0
     _length: 0
-    _radius: 14
-    _height: 2.5
+    _radius: 10.5
+    _height: 2.25
     _blocking: 0
   - _shape: 0
     _arcDegrees: 150
     _bearingDegrees: 240
     _headingDegrees: 0
     _length: 0
-    _radius: 14
-    _height: 2.5
+    _radius: 10.5
+    _height: 2.25
     _blocking: 0
   _bubbleSpawns:
   - _kind: {fileID: 11400000, guid: fb66e2f0b63c4f6b8c04a7e16b9c4897, type: 2}
