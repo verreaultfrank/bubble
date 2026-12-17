@@ -13,13 +13,13 @@ namespace Bubbling.Simulation.Weapons
         /// A new Rope fired by the player: its trail restarted at the fire point above their feet, its tip launched along the Aim angle toward
         /// their facing. It has not flown yet; Fly moves it on the same tick.
         /// </summary>
-        public static RopeState Fire(in PlayerState player, in RopeTuning tuning, float planetRadius, RopeTrail trail, int seed)
+        public static RopeState Fire(in PlayerState player, in RopeTuning tuning, float planetRadius, RopeTrail trail, int seed, int firedTick)
         {
             Vector3 origin = SphereMath.ToWorld(player.Frame.Up, player.Height + tuning.FireHeight, planetRadius);
             float aim = tuning.AimDegrees * Mathf.Deg2Rad;
             Vector3 direction = ((player.Frame.Up * Mathf.Sin(aim)) + (player.Frame.Forward * Mathf.Cos(aim))).normalized;
             trail.Restart(origin);
-            return new RopeState(trail, 1, direction * tuning.LaunchSpeed, seed);
+            return new RopeState(trail, 1, direction * tuning.LaunchSpeed, seed, firedTick);
         }
 
         /// <summary>
@@ -31,7 +31,7 @@ namespace Bubbling.Simulation.Weapons
             Vector3 tip = rope.Tip;
             Vector3 velocity = rope.TipVelocity - (tip.normalized * (tuning.Gravity * SimulationClock.SecondsPerTick));
             rope.Trail.Add(tip + (velocity * SimulationClock.SecondsPerTick));
-            return new RopeState(rope.Trail, rope.PointCount + 1, velocity, rope.Seed);
+            return new RopeState(rope.Trail, rope.PointCount + 1, velocity, rope.Seed, rope.FiredTick);
         }
 
         /// <summary>

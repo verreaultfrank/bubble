@@ -9,13 +9,14 @@ namespace Bubbling.Simulation.Weapons
     public readonly struct RopeState
     {
         /// <summary>Creates an active Rope that has laid down the first <paramref name="pointCount"/> points of <paramref name="trail"/>.</summary>
-        public RopeState(RopeTrail trail, int pointCount, Vector3 tipVelocity, int seed)
+        public RopeState(RopeTrail trail, int pointCount, Vector3 tipVelocity, int seed, int firedTick)
         {
             IsActive = true;
             Trail = trail;
             PointCount = pointCount;
             TipVelocity = tipVelocity;
             Seed = seed;
+            FiredTick = firedTick;
         }
 
         /// <summary>No Rope out.</summary>
@@ -35,6 +36,9 @@ namespace Bubbling.Simulation.Weapons
 
         /// <summary>The shot's zigzag seed, from the Level and the tick it was fired (RopeZigzag).</summary>
         public int Seed { get; }
+
+        /// <summary>The tick the Rope was fired on: of two live Ropes, the one with the smaller is the older.</summary>
+        public int FiredTick { get; }
 
         /// <summary>The world position the Rope was fired from; it stays where it was fired.</summary>
         public Vector3 Origin => Trail.Point(0);

@@ -248,12 +248,12 @@ namespace Bubbling.Tests.EditMode
             var simulation = new LevelSimulation(definition);
 
             simulation.Step(_fire);
-            while (simulation.Rope.IsActive)
+            while (simulation.Ropes[0].IsActive)
             {
                 simulation.Step(default);
             }
 
-            Vector3 tip = simulation.PreviousRope.Tip;
+            Vector3 tip = simulation.PreviousRopes[0].Tip;
             float ahead = SphereMath.ArcDegrees(Vector3.up, tip) * Mathf.Deg2Rad * PlanetRadius;
             float ground = simulation.Relief.HeightAt(tip);
             Assert.That(ahead, Is.InRange(4f, 7.3f), "on the hill, short of the landing on the flat");
@@ -271,7 +271,7 @@ namespace Bubbling.Tests.EditMode
 
             simulation.Step(_fire);
 
-            Assert.That(simulation.Rope.Origin.magnitude, Is.EqualTo(PlanetRadius + 1.5f + RopeTuning.Default.FireHeight).Within(Tolerance));
+            Assert.That(simulation.Ropes[0].Origin.magnitude, Is.EqualTo(PlanetRadius + 1.5f + RopeTuning.Default.FireHeight).Within(Tolerance));
             Object.DestroyImmediate(definition);
         }
 
