@@ -53,7 +53,7 @@ The gated screen holding Restore purchases, privacy policy, support contact, Rat
 The earlier Unity/Netcode experiment in this repo (swords, shotgun, grass). Archived by tag, not built upon.
 
 **Rope**:
-The default Weapon: the player's projectile (the "harpoon", the "grapplin"). Its tip is thrown along the Aim angle and falls in an arc to the ground ahead; the trail behind it, drawn as a seeded zigzag, is the Rope. A Bubble touching any part of it pops, and it retracts; it also retracts when the tip reaches any ground or at its maximum length (`docs/design/grass-levels.md`, The Rope). One Rope at a time. Range belongs to the Weapon; Levels do not override it (#12).
+The default Weapon: the player's projectile (the "harpoon", the "grapplin"). Its tip is thrown along the Aim angle and falls in an arc to the ground ahead; the trail behind it, drawn as a seeded zigzag, is the Rope. A Bubble touching any part of it pops, and it retracts; it also retracts when the tip reaches any ground or at its maximum length (`docs/design/grass-levels.md`, The Rope). Up to two Ropes at a time, at least 0.25 s apart (#183). Range belongs to the Weapon; Levels do not override it (#12).
 
 **Tip hit** / **Trail hit**:
 Where the Rope touched the Bubble it popped. A tip hit is on the piece of Rope grown that tick and carries the tip's velocity; a trail hit is on Rope drawn on an earlier tick, which lies still, so its Rope velocity is zero (`docs/design/bubbles.md`, 1.5.1). The Simulation reports it as a `RopeTouch`, with the hit point on the smooth arc.
@@ -168,7 +168,7 @@ A change of walking direction of more than 20° in one tick. Turning is always i
 The floating stick for walking: a touch (or mouse drag) that starts on the left half of the screen, measured from where it started. Up on the stick walks toward the top of the screen.
 
 **Fire button**:
-A touch (or mouse click) that starts on the right half of the screen; it fires the Rope. A press while a Rope is out does nothing, as there is one Rope at a time.
+A touch (or mouse click) that starts on the right half of the screen; it fires the Rope. A press does nothing while two Ropes are out or within 0.25 s of the last shot (`docs/design/grass-levels.md`, The Rope).
 
 **LevelDefinition**:
 The data asset holding one Level's gameplay: Planet radius step, Relief features, Bubble spawns, Hazards, Fast-run target (which sets the Par time) and Loadout rules. Paired with the Level's scene, which holds only art (ADR 0005).

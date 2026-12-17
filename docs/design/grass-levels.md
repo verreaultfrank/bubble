@@ -77,7 +77,14 @@ The Rope retracts on the first tick that one of these happens:
 3. **The trail reaches 13 m.** On flat ground every Planet's Rope lands first (trail 11.0 to 11.6 m); the cap only ends a shot fired from a hilltop down into a valley.
 
 - A retracted Rope is gone on that tick and touches nothing more. The view may reel it in over 0.15 s, drawn only.
-- One Rope at a time, as before: Fire pressed while a Rope is out does nothing. The next press after it retracts fires a new one.
+- **Two live Ropes** (#183). The Client: "The player can now have two grapplin shots live at the same time". It replaces "one Rope at a time".
+  - **Up to two Ropes are out at once.** Each is its own shot, with its own fire point, trail, zigzag and retract, and each follows every rule in this section.
+  - **Fire cooldown:** 15 ticks (0.25 s) from one shot to the next, whether or not the first Rope is still out. A press inside the cooldown does nothing. **Why:** a quick double tap would otherwise throw two Ropes almost on top of each other, wasting the second. 0.25 s puts the second tip about 2.5 m behind the first, so the two arcs read as two shots. The cooldown is short against a flight of 1.15 to 1.30 s, so the second Rope still comes as soon as the player wants it.
+  - **A third press while two Ropes are out does nothing:** no queue, no buffered shot, and the older Rope is not recalled. As soon as one retracts, the next press (outside the cooldown) fires. **Why:** a press either throws a Rope at once or does nothing, which a 6-8 year old can read; a buffered shot would fly later from wherever the player had walked.
+  - **Each Rope pops at most one Bubble** and retracts when it does (Retracting, 1). Two Ropes can pop two different Bubbles on the same tick.
+  - **Both Ropes touching the same Bubble on the same tick:** the Bubble pops once, by the **older Rope** (the one fired first). That Rope's touch drives the impact split (`docs/design/bubbles.md`, 1.5.1) and that Rope retracts. The younger Rope popped nothing, so it stays out. If it still touches one of the children on the next tick, it pops that child. **Why:** deterministic and easy to state, and two Ropes through one Bubble then give two pops, which is what the player expects to see.
+  - **Fairness:** a second Rope only helps the player. The standing-still checks involve no shots, the pops to clear are unchanged, and every Level stays winnable with one Rope. Fast-run targets may come down once timed (#124).
+  - **Checks:** two presses 15 ticks apart throw two Ropes that are both out; a press 10 ticks after a shot throws nothing; a third press while two are out throws nothing; two Ropes hitting one Bubble on the same tick give one pop, split by the older Rope's hit.
 - If the tip reaches the ground and a Bubble touches the trail on the same tick, the Bubble pops only if its touch is nearer the fire point, along the trail, than the ground point.
 - Blocking Relief no longer differs from other ground for the Rope; it still turns Bubbles back (`docs/design/bubbles.md`, 1.7).
 
