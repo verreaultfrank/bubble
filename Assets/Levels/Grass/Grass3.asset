@@ -13,7 +13,39 @@ MonoBehaviour:
   m_Name: Grass3
   m_EditorClassIdentifier: Bubbling.Simulation::Bubbling.Simulation.Levels.LevelDefinition
   _planetRadiusStep: 0
-  _reliefFeatures: []
+  _reliefFeatures:
+  - _shape: 0
+    _arcDegrees: 70
+    _bearingDegrees: 90
+    _headingDegrees: 0
+    _length: 0
+    _radius: 9
+    _height: 1
+    _blocking: 0
+  - _shape: 0
+    _arcDegrees: 70
+    _bearingDegrees: 270
+    _headingDegrees: 0
+    _length: 0
+    _radius: 9
+    _height: 1
+    _blocking: 0
+  - _shape: 2
+    _arcDegrees: 115
+    _bearingDegrees: 180
+    _headingDegrees: 0
+    _length: 10
+    _radius: 8
+    _height: 0.8
+    _blocking: 0
+  - _shape: 0
+    _arcDegrees: 150
+    _bearingDegrees: 0
+    _headingDegrees: 0
+    _length: 0
+    _radius: 9
+    _height: 0.9
+    _blocking: 0
   _bubbleSpawns:
   - _kind: {fileID: 11400000, guid: fb66e2f0b63c4f6b8c04a7e16b9c4897, type: 2}
     _size: 2
