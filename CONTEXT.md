@@ -86,7 +86,7 @@ The height of a Bubble's lowest point at the top of its bounce, measured above t
 A Bubble's travel speed along its great circle, set per spawn: Slow 1.9 m/s, Normal 3.2 m/s, Fast 4.5 m/s (Fast never in Grass). It does not change the bounce.
 
 **Split**:
-What a popped Bubble of size 2 to 4 does: it becomes children one size smaller of the same kind (2 for baseline, 3 for Droplet), leaving the pop point along set directions at the parent's speed after a short hop. A popped size-1 Bubble vanishes.
+What a popped Bubble of size 2 to 4 does: it becomes children one size smaller of the same kind (2 for baseline, 3 for Droplet), leaving the pop point after a short hop in a fan centred on the parent's travel direction. The Rope's hit sets their speed (Closing speed) and how wide the fan is (Impact offset) (`docs/design/bubbles.md`, 1.5). A popped size-1 Bubble vanishes.
 
 **Pop window**:
 The rule that every Bubble kind's apex lifts its lowest point at least 2.5 m above the ground, so the player (2.0 m tall) can stand under any Bubble and pop it without being touched.
@@ -105,6 +105,9 @@ Stops the Simulation stepping, with no catch-up on resume, so the attempt contin
 
 **Cleared camera**:
 The camera move when a Level is cleared: it rushes from the Leash view down to the player in 0.9 s, and the Stars appear beside them with the Back to map button (`docs/level-framework.md`, UI flow: Level end).
+
+**Closing speed**:
+The part of the Rope's velocity at the hit, along the surface, in the popped Bubble's travel direction: negative head-on, positive when the Rope chases it, zero for a Trail hit. It scales the split children's speed by `clamp(1 + c / 24 m/s, 0.5, 1.5)`, kept between 0.5 and 4.5 m/s (`docs/design/bubbles.md`, 1.5.2).
 
 **Impact offset**:
 How far from a Bubble's centre the Rope strikes it, from 0 (dead centre) to 1 (grazing the rim), measured against the Rope's motion relative to the Bubble. A centre hit fans the split children wide; a graze keeps them close to the parent's path (`docs/design/bubbles.md`, 1.5).

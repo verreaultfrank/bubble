@@ -21,7 +21,7 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
-        public void Bubble_SplitsIntoTwoOneSizeSmaller_AtTheParentsCentre_TravellingApart()
+        public void Bubble_PoppedWithoutARope_SplitsIntoTwoOneSizeSmaller_AtTheParentsCentre_InTheWidestFanAhead()
         {
             LevelDefinition definition = LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium, Giant(BubbleSpeedStep.Normal));
             var simulation = new LevelSimulation(definition);
@@ -39,12 +39,13 @@ namespace Bubbling.Tests.EditMode
                 Assert.That(child.Size, Is.EqualTo(BubbleSize.Large));
                 Assert.That(child.Kind, Is.SameAs(parent.Kind), "children are of the same kind");
                 Assert.That(Vector3.Distance(child.Centre(PlanetRadius), parent.Centre(PlanetRadius)), Is.LessThan(1e-4f));
-                Assert.That(child.TravelSpeed, Is.EqualTo(parent.TravelSpeed), "children travel at the parent's speed");
+                Assert.That(child.TravelSpeed, Is.EqualTo(parent.TravelSpeed), "no Rope, no speed change");
                 Assert.That(child.VerticalSpeed, Is.GreaterThan(0f), "children hop upward");
             }
 
-            Assert.That(Vector3.Angle(first.Frame.Forward, parent.Frame.Forward), Is.LessThan(1e-2f), "one along the parent's travel direction");
-            Assert.That(Vector3.Angle(second.Frame.Forward, -parent.Frame.Forward), Is.LessThan(1e-2f), "the other the opposite way");
+            Assert.That(Vector3.Angle(first.Frame.Forward, parent.Frame.Forward), Is.EqualTo(75f).Within(1e-2f), "75° to one side of the parent's travel");
+            Assert.That(Vector3.Angle(second.Frame.Forward, parent.Frame.Forward), Is.EqualTo(75f).Within(1e-2f), "75° to the other side");
+            Assert.That(Vector3.Angle(first.Frame.Forward, second.Frame.Forward), Is.EqualTo(150f).Within(1e-2f), "a 150° fan, both ahead");
             Object.DestroyImmediate(definition);
         }
 

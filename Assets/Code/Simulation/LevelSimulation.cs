@@ -221,7 +221,7 @@ namespace Bubbling.Simulation
             if (touch.IsTouch && touch.DistanceAlong < end)
             {
                 RopeHit = touch;
-                PopBubble(touch.BubbleIndex);
+                Pop(touch.BubbleIndex, new BubbleImpact(touch.RopeVelocity, touch.Point));
                 Rope = RopeState.None;
             }
             else if (end < float.MaxValue || _ropeTrail.IsFull)
@@ -231,10 +231,16 @@ namespace Bubbling.Simulation
         }
 
         /// <summary>
-        /// Pops the Bubble at <paramref name="index"/> as the Rope does: it splits, or vanishes if it is the smallest, and the events
-        /// are added to this tick's. The Rope calls it; so do tests and the dev overlay's pop-all.
+        /// Pops the Bubble at <paramref name="index"/> without a Rope hit: it splits, its children keeping its speed in the widest fan, or
+        /// vanishes if it is the smallest, and the events are added to this tick's. Tests and the dev overlay's pop-all call it.
         /// </summary>
         public void PopBubble(int index)
+        {
+            Pop(index, BubbleImpact.None);
+        }
+
+        // Pops a Bubble; the impact sets the split children's speed and fan (docs/design/bubbles.md, 1.5).
+        private void Pop(int index, in BubbleImpact impact)
         {
             BubbleState popped = _bubbles[index];
             Vector3 position = popped.Centre(PlanetRadius);
@@ -243,11 +249,11 @@ namespace Bubbling.Simulation
             if (popped.Size > BubbleSize.Small)
             {
                 // A new child has no earlier state: its previous state is itself, so views never draw it sliding in from elsewhere.
-                BubbleMotion.Split(popped, out BubbleState ahead, out BubbleState behind);
-                _bubbles[index] = ahead;
-                _previousBubbles[index] = ahead;
-                _bubbles.Add(behind);
-                _previousBubbles.Add(behind);
+                BubbleMotion.Split(popped, impact, PlanetRadius, out BubbleState clockwise, out BubbleState anticlockwise);
+                _bubbles[index] = clockwise;
+                _previousBubbles[index] = clockwise;
+                _bubbles.Add(anticlockwise);
+                _previousBubbles.Add(anticlockwise);
                 _events.Add(new LevelEvent(LevelEventType.BubbleSplit, popped.Size, position));
                 return;
             }
