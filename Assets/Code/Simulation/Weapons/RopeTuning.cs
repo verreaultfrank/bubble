@@ -12,6 +12,12 @@ namespace Bubbling.Simulation.Weapons
         // Small Planet; this share of it is a safe floor for sizing the trail's buffer.
         private const float SlowestTrailShare = 0.5f;
 
+        /// <summary>The most Ropes out at once (docs/design/grass-levels.md, The Rope, Two live Ropes).</summary>
+        public const int MaxLiveRopes = 2;
+
+        /// <summary>The fewest ticks from one shot to the next, 0.25 s, whether or not the first Rope is still out.</summary>
+        public const int FireCooldownTicks = 15;
+
         /// <summary>Creates a tuning.</summary>
         public RopeTuning(float fireHeight, float aimDegrees, float launchSpeed, float gravity, float maxLength, float hitRadius)
         {

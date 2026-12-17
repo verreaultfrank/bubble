@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Bubbling.Simulation.Weapons;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -5,15 +6,16 @@ using UnityEngine.Rendering;
 namespace Bubbling.Game.Weapons
 {
     /// <summary>
-    /// Shows the Rope as its seeded zigzag around the smooth arc (RopeZigzag), with a line drawn in the Rope body's material. The body itself,
-    /// a straight stretched mesh from before the arcing Rope, stays hidden; the line is built once, on Awake.
+    /// Shows the live Ropes, one line per Rope slot, each as its own seeded zigzag around its smooth arc (RopeZigzag), drawn in the Rope
+    /// body's material. The body itself, a straight stretched mesh from before the arcing Rope, stays hidden; the lines are built once, on
+    /// Awake.
     /// </summary>
     public sealed class RopeView : MonoBehaviour
     {
         [SerializeField] private Transform _body;
         [SerializeField] private float _thickness = 0.14f;
 
-        private LineRenderer _line;
+        private readonly LineRenderer[] _lines = new LineRenderer[RopeTuning.MaxLiveRopes];
         private Vector3[] _points;
 
         private void Awake()
@@ -21,35 +23,49 @@ namespace Bubbling.Game.Weapons
             Renderer bodyRenderer = _body.GetComponentInChildren<Renderer>(true);
             _body.gameObject.SetActive(false);
 
-            _line = gameObject.AddComponent<LineRenderer>();
-            _line.useWorldSpace = true;
-            _line.widthMultiplier = _thickness;
-            _line.numCornerVertices = 2;
-            _line.numCapVertices = 2;
-            _line.shadowCastingMode = ShadowCastingMode.Off;
-            _line.receiveShadows = false;
-            if (bodyRenderer != null)
+            for (int i = 0; i < _lines.Length; i++)
             {
-                _line.sharedMaterial = bodyRenderer.sharedMaterial;
+                var holder = new GameObject("Rope line " + i);
+                holder.transform.SetParent(transform, false);
+                LineRenderer line = holder.AddComponent<LineRenderer>();
+                line.useWorldSpace = true;
+                line.widthMultiplier = _thickness;
+                line.numCornerVertices = 2;
+                line.numCapVertices = 2;
+                line.shadowCastingMode = ShadowCastingMode.Off;
+                line.receiveShadows = false;
+                if (bodyRenderer != null)
+                {
+                    line.sharedMaterial = bodyRenderer.sharedMaterial;
+                }
+
+                line.positionCount = 0;
+                line.enabled = false;
+                _lines[i] = line;
             }
 
-            _line.positionCount = 0;
-            _line.enabled = false;
-
-            // The view never learns the Weapon; every Rope today is the default one.
+            // The view never learns the Weapon; every Rope today is the default one. One buffer serves each line in turn.
             _points = new Vector3[RopeZigzag.MaxPoints(RopeTuning.Default)];
         }
 
         /// <summary>
-        /// Draws the Rope a fraction <paramref name="alpha"/> of the way from the previous tick to the latest, its tip partway along the
-        /// piece grown that tick; hides it when none is out.
+        /// Draws each Rope slot a fraction <paramref name="alpha"/> of the way from the previous tick to the latest, its tip partway along
+        /// the piece grown that tick; hides a slot with no Rope out.
         /// </summary>
-        public void Show(in RopeState previous, in RopeState current, float alpha)
+        public void Show(IReadOnlyList<RopeState> previous, IReadOnlyList<RopeState> current, float alpha)
+        {
+            for (int i = 0; i < _lines.Length; i++)
+            {
+                Show(_lines[i], previous[i], current[i], alpha);
+            }
+        }
+
+        private void Show(LineRenderer line, in RopeState previous, in RopeState current, float alpha)
         {
             bool visible = current.IsActive;
-            if (_line.enabled != visible)
+            if (line.enabled != visible)
             {
-                _line.enabled = visible;
+                line.enabled = visible;
             }
 
             if (!visible)
@@ -58,13 +74,13 @@ namespace Bubbling.Game.Weapons
             }
 
             // The previous tick's trail is the start of this one's while it is the same shot.
-            float fromLength = previous.IsActive && previous.Origin == current.Origin ? previous.Length : 0f;
+            float fromLength = previous.IsActive && previous.FiredTick == current.FiredTick ? previous.Length : 0f;
             float length = Mathf.Lerp(fromLength, current.Length, alpha);
             int count = RopeZigzag.Draw(current, length, _points);
-            _line.positionCount = count;
+            line.positionCount = count;
             for (int i = 0; i < count; i++)
             {
-                _line.SetPosition(i, _points[i]);
+                line.SetPosition(i, _points[i]);
             }
         }
     }

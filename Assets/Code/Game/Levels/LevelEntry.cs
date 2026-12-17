@@ -158,7 +158,7 @@ namespace Bubbling.Game.Levels
             _camera.Snap(_simulation.Player.Frame, _simulation.PlanetRadius);
             _bubbles.Show(_simulation, 1f);
             _effects.Clear();
-            _rope.Show(_simulation.PreviousRope, _simulation.Rope, 1f);
+            _rope.Show(_simulation.PreviousRopes, _simulation.Ropes, 1f);
             _bubbleCounter.Show(_simulation.BubblesRemaining);
             _livesCounter.Show(_simulation.Lives);
             _edgeArrow.Show(_simulation);
@@ -273,7 +273,7 @@ namespace Bubbling.Game.Levels
 
             _bubbles.Show(_simulation, _accumulator.Alpha);
             _effects.Advance(BubbleEffects.Seconds(frameSeconds, Paused));
-            _rope.Show(_simulation.PreviousRope, _simulation.Rope, _accumulator.Alpha);
+            _rope.Show(_simulation.PreviousRopes, _simulation.Ropes, _accumulator.Alpha);
             _bubbleCounter.Show(_simulation.BubblesRemaining);
             _livesCounter.Show(_simulation.Lives);
             if (IsAttemptOver)

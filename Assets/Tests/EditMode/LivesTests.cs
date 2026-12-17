@@ -171,7 +171,7 @@ namespace Bubbling.Tests.EditMode
             simulation.Step(new TickInput(Vector3.zero, true));
 
             Assert.That(simulation.IsFailed, Is.True);
-            Assert.That(simulation.Rope.IsActive, Is.False);
+            Assert.That(simulation.Ropes[0].IsActive, Is.False);
         }
 
         // Steps until a Bubble touches the player; returns the tick it happened on, or -1.

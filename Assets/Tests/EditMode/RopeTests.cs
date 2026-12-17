@@ -44,7 +44,7 @@ namespace Bubbling.Tests.EditMode
             RopeTuning tuning = RopeTuning.Default;
             var player = new PlayerState(TangentFrame.Create(Vector3.up, Vector3.right), 0f, 0f);
 
-            RopeState rope = RopeMotion.Fire(player, tuning, 20f, new RopeTrail(tuning.MaxTrailPoints), 7);
+            RopeState rope = RopeMotion.Fire(player, tuning, 20f, new RopeTrail(tuning.MaxTrailPoints), 7, 1);
 
             Assert.That(rope.IsActive, Is.True);
             Assert.That(rope.PointCount, Is.EqualTo(1));
@@ -66,9 +66,9 @@ namespace Bubbling.Tests.EditMode
             simulation.Step(_fire);
             for (int tick = 0; tick < 30; tick++)
             {
-                RopeState before = simulation.Rope;
+                RopeState before = simulation.Ropes[0];
                 simulation.Step(default);
-                RopeState after = simulation.Rope;
+                RopeState after = simulation.Ropes[0];
 
                 Vector3 expectedVelocity = before.TipVelocity - (before.Tip.normalized * (RopeTuning.Default.Gravity * dt));
                 Assert.That(Vector3.Distance(after.TipVelocity, expectedVelocity), Is.LessThan(Tolerance));
@@ -93,20 +93,20 @@ namespace Bubbling.Tests.EditMode
 
             simulation.Step(_fire);
             int ticks = 1;
-            while (simulation.Rope.IsActive)
+            while (simulation.Ropes[0].IsActive)
             {
-                top = Mathf.Max(top, simulation.Rope.Tip.magnitude - planetRadius);
+                top = Mathf.Max(top, simulation.Ropes[0].Tip.magnitude - planetRadius);
                 simulation.Step(default);
                 ticks++;
             }
 
-            Vector3 landing = simulation.PreviousRope.Tip;
+            Vector3 landing = simulation.PreviousRopes[0].Tip;
             Assert.That(ticks, Is.EqualTo(flightTicks).Within(2));
             Assert.That(SphereMath.ArcDegrees(Vector3.up, landing) * Mathf.Deg2Rad * planetRadius, Is.EqualTo(landsAt).Within(0.2f), "lands ahead, along the surface");
             Assert.That(Mathf.Abs(landing.x), Is.LessThan(Tolerance), "on the player's facing");
             Assert.That(landing.z, Is.GreaterThan(0f));
             Assert.That(top, Is.EqualTo(highest).Within(0.2f));
-            Assert.That(simulation.PreviousRope.Length, Is.LessThan(RopeTuning.Default.MaxLength), "it lands before the trail reaches 13 m");
+            Assert.That(simulation.PreviousRopes[0].Length, Is.LessThan(RopeTuning.Default.MaxLength), "it lands before the trail reaches 13 m");
             Object.DestroyImmediate(definition);
         }
 
@@ -121,13 +121,13 @@ namespace Bubbling.Tests.EditMode
             float perTick = 17f * SimulationClock.SecondsPerTick;
 
             simulation.Step(_fire);
-            while (simulation.Rope.IsActive)
+            while (simulation.Ropes[0].IsActive)
             {
                 simulation.Step(default);
             }
 
-            Assert.That(simulation.PreviousRope.Length, Is.LessThan(22f));
-            Assert.That(simulation.PreviousRope.Length, Is.GreaterThanOrEqualTo(22f - perTick - Tolerance));
+            Assert.That(simulation.PreviousRopes[0].Length, Is.LessThan(22f));
+            Assert.That(simulation.PreviousRopes[0].Length, Is.GreaterThanOrEqualTo(22f - perTick - Tolerance));
             Assert.That(simulation.ElapsedTicks, Is.EqualTo(Mathf.CeilToInt(22f / perTick)).Within(1));
             Object.DestroyImmediate(definition);
         }
@@ -143,7 +143,7 @@ namespace Bubbling.Tests.EditMode
 
             Assert.That(simulation.Events.Count, Is.EqualTo(1));
             Assert.That(simulation.Events[0].Type, Is.EqualTo(LevelEventType.RopeFired));
-            Assert.That(Vector3.Distance(simulation.Events[0].Position, simulation.Rope.Origin), Is.LessThan(Tolerance));
+            Assert.That(Vector3.Distance(simulation.Events[0].Position, simulation.Ropes[0].Origin), Is.LessThan(Tolerance));
 
             simulation.Step(_fire);
             Assert.That(simulation.Events.Count, Is.EqualTo(0), "firing again while the Rope is out fires nothing");
@@ -152,17 +152,17 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
-        public void Rope_OnlyOneAtATime_FiringAgainWhileItFliesDoesNothing()
+        public void Rope_FiringAgainWithinTheCooldown_DoesNothing()
         {
             LevelDefinition definition = LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium);
             var simulation = new LevelSimulation(definition);
             simulation.Step(_fire);
-            Vector3 origin = simulation.Rope.Origin;
+            Vector3 origin = simulation.Ropes[0].Origin;
 
             simulation.Step(new TickInput(Vector3.right, true));
 
-            Assert.That(simulation.Rope.Origin, Is.EqualTo(origin), "the trail stays where it was drawn while the player walks on");
-            Assert.That(simulation.Rope.PointCount, Is.EqualTo(3));
+            Assert.That(simulation.Ropes[0].Origin, Is.EqualTo(origin), "the trail stays where it was drawn while the player walks on");
+            Assert.That(simulation.Ropes[0].PointCount, Is.EqualTo(3));
             Object.DestroyImmediate(definition);
         }
 
@@ -173,15 +173,15 @@ namespace Bubbling.Tests.EditMode
             LevelDefinition definition = LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium);
             var simulation = new LevelSimulation(definition);
             simulation.Step(_fire);
-            while (simulation.Rope.IsActive)
+            while (simulation.Ropes[0].IsActive)
             {
                 simulation.Step(_fire);
             }
 
             simulation.Step(_fire);
 
-            Assert.That(simulation.Rope.IsActive, Is.True);
-            Assert.That(simulation.Rope.PointCount, Is.EqualTo(2));
+            Assert.That(simulation.Ropes[0].IsActive, Is.True);
+            Assert.That(simulation.Ropes[0].PointCount, Is.EqualTo(2));
             Object.DestroyImmediate(definition);
         }
 
@@ -198,12 +198,12 @@ namespace Bubbling.Tests.EditMode
             simulation.Step(_fire);
             RopeTouch hit = RopeTouch.None;
             Vector3 popped = Vector3.zero;
-            while (simulation.Rope.IsActive)
+            while (simulation.Ropes[0].IsActive)
             {
                 simulation.Step(default);
-                if (simulation.RopeHit.IsTouch)
+                if (simulation.RopeHits[0].IsTouch)
                 {
-                    hit = simulation.RopeHit;
+                    hit = simulation.RopeHits[0];
                     popped = simulation.Events[0].Position;
                 }
             }
@@ -213,9 +213,9 @@ namespace Bubbling.Tests.EditMode
             Assert.That(simulation.BubblesRemaining, Is.EqualTo(2), "the Giant split");
             Assert.That(hit.IsTipHit, Is.False, "touched on Rope drawn on an earlier tick");
             Assert.That(hit.RopeVelocity, Is.EqualTo(Vector3.zero), "the trail lies still");
-            Assert.That(hit.DistanceAlong, Is.LessThan(simulation.PreviousRope.Length - 1f), "well behind the tip");
+            Assert.That(hit.DistanceAlong, Is.LessThan(simulation.PreviousRopes[0].Length - 1f), "well behind the tip");
             Assert.That(Vector3.Distance(hit.Point, popped), Is.LessThanOrEqualTo(BubbleRadii.For(BubbleSize.Giant) + 0.15f + Tolerance), "the hit point is where it touched");
-            Assert.That(simulation.PreviousRope.Length, Is.LessThan(17f), "retracted on the pop, before it landed");
+            Assert.That(simulation.PreviousRopes[0].Length, Is.LessThan(17f), "retracted on the pop, before it landed");
             Object.DestroyImmediate(definition);
         }
 
@@ -228,7 +228,7 @@ namespace Bubbling.Tests.EditMode
 
             simulation.Step(_fire);
 
-            Assert.That(simulation.RopeHit.IsTouch, Is.False);
+            Assert.That(simulation.RopeHits[0].IsTouch, Is.False);
             Object.DestroyImmediate(definition);
         }
 
@@ -242,7 +242,7 @@ namespace Bubbling.Tests.EditMode
             var simulation = new LevelSimulation(definition);
 
             simulation.Step(_fire);
-            while (simulation.Rope.IsActive)
+            while (simulation.Ropes[0].IsActive)
             {
                 simulation.Step(default);
             }
@@ -360,10 +360,10 @@ namespace Bubbling.Tests.EditMode
             var late = new Vector3[early.Length];
             simulation.Step(_fire);
             LevelFixtures.Run(simulation, 30);
-            int earlyCount = RopeZigzag.Draw(simulation.Rope, simulation.Rope.Length, early);
+            int earlyCount = RopeZigzag.Draw(simulation.Ropes[0], simulation.Ropes[0].Length, early);
 
             LevelFixtures.Run(simulation, 20);
-            RopeZigzag.Draw(simulation.Rope, simulation.Rope.Length, late);
+            RopeZigzag.Draw(simulation.Ropes[0], simulation.Ropes[0].Length, late);
 
             for (int i = 0; i < earlyCount - 1; i++)
             {
@@ -378,7 +378,7 @@ namespace Bubbling.Tests.EditMode
         {
             RopeTuning tuning = RopeTuning.Default;
             var player = new PlayerState(PlayerStart.Frame, 0f, 0f);
-            RopeState rope = RopeMotion.Fire(player, tuning, 20f, new RopeTrail(tuning.MaxTrailPoints), 12345);
+            RopeState rope = RopeMotion.Fire(player, tuning, 20f, new RopeTrail(tuning.MaxTrailPoints), 12345, 1);
             for (int i = 0; i < ticks; i++)
             {
                 rope = RopeMotion.Fly(rope, tuning);
@@ -389,7 +389,7 @@ namespace Bubbling.Tests.EditMode
 
         private static RopeState WithSeed(in RopeState rope, int seed)
         {
-            return new RopeState(rope.Trail, rope.PointCount, rope.TipVelocity, seed);
+            return new RopeState(rope.Trail, rope.PointCount, rope.TipVelocity, seed, rope.FiredTick);
         }
 
         // A baseline Bubble whose centre is at a world point above the Medium Planet.

@@ -11,12 +11,18 @@ namespace Bubbling.Simulation
     /// <summary>One Level attempt's gameplay, built from a LevelDefinition and stepped at 60 Hz: the player and their Lives, the Bubbles and the Rope.</summary>
     public sealed class LevelSimulation
     {
-        // A tick hits the player at most once (player hit, Level failed) and pops at most one Bubble (popped, split, Level cleared).
-        private const int EventCapacity = 6;
+        // A tick hits the player at most once (player hit, Level failed), fires at most one Rope, and pops at most one Bubble per live
+        // Rope (popped, split, or popped and Level cleared).
+        private const int EventCapacity = 3 + (2 * RopeTuning.MaxLiveRopes);
 
         private readonly PlayerTuning _playerTuning;
         private readonly RopeTuning _ropeTuning;
-        private readonly RopeTrail _ropeTrail;
+        private readonly RopeState[] _ropes = new RopeState[RopeTuning.MaxLiveRopes];
+        private readonly RopeState[] _previousRopes = new RopeState[RopeTuning.MaxLiveRopes];
+        private readonly RopeTouch[] _ropeHits = new RopeTouch[RopeTuning.MaxLiveRopes];
+        private readonly RopeTouch[] _touches = new RopeTouch[RopeTuning.MaxLiveRopes];
+        private readonly RopeTrail[] _ropeTrails = new RopeTrail[RopeTuning.MaxLiveRopes];
+        private int _lastFireTick = -RopeTuning.FireCooldownTicks;
         private readonly LevelId _levelId;
         private readonly List<BubbleState> _bubbles;
         private readonly List<BubbleState> _previousBubbles;
@@ -39,7 +45,12 @@ namespace Bubbling.Simulation
         {
             _playerTuning = playerTuning;
             _ropeTuning = ropeTuning;
-            _ropeTrail = new RopeTrail(ropeTuning.MaxTrailPoints);
+            for (int i = 0; i < RopeTuning.MaxLiveRopes; i++)
+            {
+                _ropeTrails[i] = new RopeTrail(ropeTuning.MaxTrailPoints);
+                _ropeHits[i] = RopeTouch.None;
+            }
+
             _levelId = definition.Id;
             PlanetRadius = PlanetRadii.For(definition.PlanetRadiusStep);
             Relief = Relief.For(definition);
@@ -103,17 +114,35 @@ namespace Bubbling.Simulation
         /// <summary>What happened during the latest tick, oldest first; cleared when the next tick starts.</summary>
         public IReadOnlyList<LevelEvent> Events => _events;
 
-        /// <summary>The Rope after the latest tick; inactive when no Rope is out.</summary>
-        public RopeState Rope { get; private set; }
+        /// <summary>
+        /// The Rope slots after the latest tick, RopeTuning.MaxLiveRopes of them; a slot is inactive when no Rope is out in it. A new shot
+        /// takes the first free slot, so slot order is not age order: compare RopeState.FiredTick.
+        /// </summary>
+        public IReadOnlyList<RopeState> Ropes => _ropes;
 
-        /// <summary>The Rope one tick earlier, for views to interpolate from.</summary>
-        public RopeState PreviousRope { get; private set; }
+        /// <summary>The same Rope slots one tick earlier, slot for slot, for views to interpolate from.</summary>
+        public IReadOnlyList<RopeState> PreviousRopes => _previousRopes;
 
         /// <summary>
-        /// Where the Rope touched the Bubble it popped on the latest tick, with the Rope's velocity there, for the impact split
-        /// (docs/design/bubbles.md, 1.5.1); None on a tick the Rope popped nothing.
+        /// For each Rope slot, where its Rope touched the Bubble it popped on the latest tick, with the Rope's velocity there, for the impact
+        /// split (docs/design/bubbles.md, 1.5.1); None in a slot whose Rope popped nothing.
         /// </summary>
-        public RopeTouch RopeHit { get; private set; } = RopeTouch.None;
+        public IReadOnlyList<RopeTouch> RopeHits => _ropeHits;
+
+        /// <summary>How many Ropes are out after the latest tick.</summary>
+        public int LiveRopes
+        {
+            get
+            {
+                int live = 0;
+                for (int i = 0; i < _ropes.Length; i++)
+                {
+                    live += _ropes[i].IsActive ? 1 : 0;
+                }
+
+                return live;
+            }
+        }
 
         /// <summary>Ticks stepped since the attempt started, counting the tick being stepped.</summary>
         public int ElapsedTicks { get; private set; }
@@ -134,7 +163,11 @@ namespace Bubbling.Simulation
         public void Step(in TickInput input)
         {
             _events.Clear();
-            RopeHit = RopeTouch.None;
+            for (int i = 0; i < _ropeHits.Length; i++)
+            {
+                _ropeHits[i] = RopeTouch.None;
+            }
+
             ElapsedTicks++;
             PreviousPlayer = Player;
             Player = PlayerMotion.Step(Player, input.Move, _playerTuning, Relief, PlanetRadius);
@@ -148,7 +181,7 @@ namespace Bubbling.Simulation
             StepHits();
             if (!IsFailed)
             {
-                StepRope(input.Fire);
+                StepRopes(input.Fire);
             }
         }
 
@@ -187,47 +220,98 @@ namespace Bubbling.Simulation
             }
         }
 
-        private void StepRope(bool fire)
+        // Up to two Ropes, each its own shot following every Rope rule; a shot needs a free slot and 15 ticks since the last one
+        // (docs/design/grass-levels.md, The Rope, Two live Ropes).
+        private void StepRopes(bool fire)
         {
-            PreviousRope = Rope;
-            if (!Rope.IsActive)
+            for (int i = 0; i < _ropes.Length; i++)
             {
-                if (!fire)
-                {
-                    return;
-                }
-
-                Rope = RopeMotion.Fire(Player, _ropeTuning, PlanetRadius, _ropeTrail, RopeZigzag.Seed(_levelId, ElapsedTicks));
-                _events.Add(new LevelEvent(LevelEventType.RopeFired, default, Rope.Origin));
+                _previousRopes[i] = _ropes[i];
             }
 
-            // The Rope retracts on the first tick its tip reaches the ground, any Relief included, or its trail reaches the maximum length;
-            // a Bubble touching it that tick pops only if its touch is nearer the fire point than where the Rope ended
-            // (docs/design/grass-levels.md, The Rope, Retracting).
-            Rope = RopeMotion.Fly(Rope, _ropeTuning);
+            int free = FreeRopeSlot();
+            if (fire && free >= 0 && ElapsedTicks - _lastFireTick >= RopeTuning.FireCooldownTicks)
+            {
+                _ropes[free] = RopeMotion.Fire(Player, _ropeTuning, PlanetRadius, _ropeTrails[free], RopeZigzag.Seed(_levelId, ElapsedTicks), ElapsedTicks);
+                _lastFireTick = ElapsedTicks;
+                _events.Add(new LevelEvent(LevelEventType.RopeFired, default, _ropes[free].Origin));
+            }
+
+            // Read before flying: a Rope that lands this tick is cleared from its slot, yet its touch still counts.
+            int older = OlderRopeSlot();
+            int younger = 1 - older;
+            for (int i = 0; i < _ropes.Length; i++)
+            {
+                _touches[i] = _ropes[i].IsActive ? FlyAndTouch(i) : RopeTouch.None;
+            }
+
+            // Both Ropes on one Bubble: the older pops it; the younger popped nothing and stays out, free to pop a child next tick.
+            if (_touches[older].IsTouch && _touches[younger].IsTouch && _touches[older].BubbleIndex == _touches[younger].BubbleIndex)
+            {
+                _touches[younger] = RopeTouch.None;
+            }
+
+            // The higher index first: a vanishing Smallest is removed from the list, which would shift the other touch's index.
+            int first = _touches[younger].BubbleIndex > _touches[older].BubbleIndex ? younger : older;
+            PopByRope(first);
+            PopByRope(1 - first);
+        }
+
+        // Flies one Rope a tick and returns the Bubble it pops, if any, retracting it when it ends. The Rope retracts on the first tick its
+        // tip reaches the ground, any Relief included, or its trail reaches the maximum length; a Bubble touching it that tick pops only if
+        // its touch is nearer the fire point than where the Rope ended (docs/design/grass-levels.md, The Rope, Retracting).
+        private RopeTouch FlyAndTouch(int slot)
+        {
+            RopeState rope = RopeMotion.Fly(_ropes[slot], _ropeTuning);
             float end = float.MaxValue;
-            float ground = RopeMotion.GroundDistance(Rope, Relief, PlanetRadius);
+            float ground = RopeMotion.GroundDistance(rope, Relief, PlanetRadius);
             if (ground >= 0f)
             {
                 end = ground;
             }
 
-            if (Rope.Length >= _ropeTuning.MaxLength)
+            if (rope.Length >= _ropeTuning.MaxLength)
             {
                 end = Mathf.Min(end, _ropeTuning.MaxLength);
             }
 
-            RopeTouch touch = RopeMotion.FirstTouched(Rope, _bubbles, PlanetRadius, _ropeTuning.HitRadius);
-            if (touch.IsTouch && touch.DistanceAlong < end)
+            RopeTouch touch = RopeMotion.FirstTouched(rope, _bubbles, PlanetRadius, _ropeTuning.HitRadius);
+            bool ends = end < float.MaxValue || rope.Trail.IsFull;
+            _ropes[slot] = ends ? RopeState.None : rope;
+            return touch.IsTouch && touch.DistanceAlong < end ? touch : RopeTouch.None;
+        }
+
+        // Pops the Bubble a Rope's touch names, with its impact, and retracts that Rope.
+        private void PopByRope(int slot)
+        {
+            RopeTouch touch = _touches[slot];
+            if (!touch.IsTouch)
             {
-                RopeHit = touch;
-                Pop(touch.BubbleIndex, new BubbleImpact(touch.RopeVelocity, touch.Point));
-                Rope = RopeState.None;
+                return;
             }
-            else if (end < float.MaxValue || _ropeTrail.IsFull)
+
+            _ropeHits[slot] = touch;
+            _ropes[slot] = RopeState.None;
+            Pop(touch.BubbleIndex, new BubbleImpact(touch.RopeVelocity, touch.Point));
+        }
+
+        private int FreeRopeSlot()
+        {
+            for (int i = 0; i < _ropes.Length; i++)
             {
-                Rope = RopeState.None;
+                if (!_ropes[i].IsActive)
+                {
+                    return i;
+                }
             }
+
+            return -1;
+        }
+
+        // The slot of the live Rope fired first; slot 0 when fewer than two are out. The two-slot steps above assume MaxLiveRopes is 2.
+        private int OlderRopeSlot()
+        {
+            return _ropes[0].IsActive && _ropes[1].IsActive && _ropes[1].FiredTick < _ropes[0].FiredTick ? 1 : 0;
         }
 
         /// <summary>

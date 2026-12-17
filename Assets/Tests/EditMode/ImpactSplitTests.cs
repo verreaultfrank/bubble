@@ -2,6 +2,7 @@ using Bubbling.Simulation;
 using Bubbling.Simulation.Bubbles;
 using Bubbling.Simulation.Levels;
 using Bubbling.Simulation.Planets;
+using Bubbling.Simulation.Weapons;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -143,9 +144,9 @@ namespace Bubbling.Tests.EditMode
         public void RopeHitHeadOn_SlowsTheChildren_InTheSimulation()
         {
             // A Medium Bubble 8 m ahead rolls at the player; the first shot's tip meets it on its way down, about 6 m out.
-            float parentSpeed = PopWithTheRope(BubbleSize.Medium, 8f, 180f, BubbleSpeedStep.Normal, out LevelSimulation simulation);
+            float parentSpeed = PopWithTheRope(BubbleSize.Medium, 8f, 180f, BubbleSpeedStep.Normal, out LevelSimulation simulation, out RopeTouch hit);
 
-            Assert.That(simulation.RopeHit.IsTipHit, Is.True);
+            Assert.That(hit.IsTipHit, Is.True);
             for (int i = 0; i < simulation.BubblesRemaining; i++)
             {
                 Assert.That(simulation.Bubbles[i].TravelSpeed, Is.LessThan(parentSpeed - 0.5f), "head-on: slower than a plain split");
@@ -158,9 +159,9 @@ namespace Bubbling.Tests.EditMode
         public void RopeHitFromBehind_SpeedsTheChildrenUp_InTheSimulation()
         {
             // A Medium Bubble 4.5 m ahead rolls away from the player; the first shot's tip catches it from behind.
-            float parentSpeed = PopWithTheRope(BubbleSize.Medium, 4.5f, 0f, BubbleSpeedStep.Slow, out LevelSimulation simulation);
+            float parentSpeed = PopWithTheRope(BubbleSize.Medium, 4.5f, 0f, BubbleSpeedStep.Slow, out LevelSimulation simulation, out RopeTouch hit);
 
-            Assert.That(simulation.RopeHit.IsTipHit, Is.True);
+            Assert.That(hit.IsTipHit, Is.True);
             for (int i = 0; i < simulation.BubblesRemaining; i++)
             {
                 Assert.That(simulation.Bubbles[i].TravelSpeed, Is.GreaterThan(parentSpeed + 0.5f), "same direction: faster than a plain split");
@@ -210,9 +211,22 @@ namespace Bubbling.Tests.EditMode
             return Vector3.Angle(clockwise.Frame.Forward, anticlockwise.Frame.Forward);
         }
 
+        private static RopeTouch FirstHit(LevelSimulation simulation)
+        {
+            for (int i = 0; i < simulation.RopeHits.Count; i++)
+            {
+                if (simulation.RopeHits[i].IsTouch)
+                {
+                    return simulation.RopeHits[i];
+                }
+            }
+
+            return RopeTouch.None;
+        }
+
         // Fires the Rope on the Large Planet at a Bubble placed metres ahead with a heading, firing again whenever a shot misses, until it
         // pops; returns the parent's travel speed. The simulation is left on the pop's tick.
-        private float PopWithTheRope(BubbleSize size, float metresAhead, float heading, BubbleSpeedStep step, out LevelSimulation simulation)
+        private float PopWithTheRope(BubbleSize size, float metresAhead, float heading, BubbleSpeedStep step, out LevelSimulation simulation, out RopeTouch hit)
         {
             float arc = metresAhead / PlanetRadii.For(PlanetRadiusStep.Large) * Mathf.Rad2Deg;
             LevelDefinition definition = LevelFixtures.MakeDefinition(PlanetRadiusStep.Large, new LevelFixtures.Spawn(_baseline, size, arc, 0f, heading, step));
@@ -221,7 +235,8 @@ namespace Bubbling.Tests.EditMode
             for (int tick = 0; tick < 600; tick++)
             {
                 simulation.Step(_fire);
-                if (simulation.RopeHit.IsTouch)
+                hit = FirstHit(simulation);
+                if (hit.IsTouch)
                 {
                     Object.DestroyImmediate(definition);
                     return parentSpeed;
@@ -229,6 +244,7 @@ namespace Bubbling.Tests.EditMode
             }
 
             Object.DestroyImmediate(definition);
+            hit = RopeTouch.None;
             Assert.Fail("the Rope never popped the Bubble");
             return parentSpeed;
         }
