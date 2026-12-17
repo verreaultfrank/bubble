@@ -69,12 +69,57 @@ The Final Environment's structure is open (see Deferred).
   - Environment hazards, zones and mechanics
 - **Not difficulty levers:** Loadout forcing (used to introduce items) and Par time (only sets the third Star). Levels have no Rope-length override: range belongs to the equipped Weapon.
 
+## UI flow: Level end
+
+### Level cleared: the Cleared camera
+
+Added in #163. The Client: "When a level is completed the camera should rush towards the player show the star results next to him." It replaces the flat "Level cleared" screen over the Leash view (#46). The Cleared camera is the camera move; the Stars it shows are the same 1 to 3 Stars as before (`CONTEXT.md`, Star).
+
+**From the clear tick** (the tick whose event is Level cleared, the last Bubble popped):
+
+- The Simulation stops stepping, as today. No Bubbles are left. A Rope still out vanishes on that tick. The last pop's burst and sound play out.
+- **Input:** the Move stick and the Fire button do nothing from that tick; the player stops where they are and stands idle, facing as they were. The pause button, the Lives and Bubbles-left counters and the edge arrow hide on the clear tick.
+- The Stars are saved on the clear tick, as today (Progress), so leaving at any point keeps them.
+
+**Timeline** (seconds after the clear tick):
+
+| Time | What happens |
+|---|---|
+| 0 to 0.25 s | **Hold.** The Leash camera stays still, so the last pop reads. |
+| 0.25 to 1.15 s | **Rush.** The camera flies from its Leash spot to the end framing in 0.9 s, fast at first and settling softly (ease-out cubic on position and on the point it looks at). |
+| 1.15 s | The "Level cleared" title appears at the top of the screen. |
+| 1.15 to 1.75 s | **Stars.** The three Star slots appear beside the player one at a time, 0.3 s apart, each growing from nothing to full size in 0.2 s with a small overshoot. Earned Stars are lit, the others dim (as today). Each lit Star plays a chime. |
+| 2.05 s | **Back to map** appears at the bottom centre of the screen; it, Space and Enter work only from now on. |
+
+- **Skip:** a tap anywhere (or Space or Enter) before 2.05 s jumps to the end state: camera framed, all Stars shown, Back to map shown. That tap never presses Back to map itself.
+- After 2.05 s nothing moves until Back to map is pressed, which returns to the Planet map as today.
+
+**End framing:**
+
+- The camera looks at the player from in front, along their facing, so the player faces the screen.
+- It is 5.5 m from the player's chest (1.0 m above their feet), 20° above the player's horizon, with the Planet's up at the top of the screen. The Leash camera's field of view (60°) is kept: the 2.0 m tall player fills about a third of the screen's height.
+- **The Stars beside the player:** a row of three Stars, each 0.7 m across with 0.2 m gaps (2.5 m wide), in the world and always turned to face the camera.
+  - **Landscape:** centred 2.0 m to the player's left (screen right) and 1.6 m above their feet. The camera looks at the point midway between the player's chest and the row's centre, so both are framed: the player in the left half, the Stars in the right half.
+  - **Portrait:** the row is too wide to sit beside the player, so it is centred 1.0 m above the player's head (3.0 m above their feet) and the camera looks at the point midway between the chest and the row.
+- **Relief in the way:** if the ground rises above the line from the camera to the player's chest, the camera's height above the horizon goes up in 5° steps, to 60° at most, until it clears. The rush path never goes below 1.0 m above the ground; if the straight path would, that part of it is lifted to 1.0 m.
+- **What the player sees:** the last Bubble bursts, the camera swoops down from high above to the player standing on the Planet, and three Stars pop up beside them, lit for each Star won.
+- **Checks:**
+  - From the clear tick, Move and Fire change nothing and the pause button is gone.
+  - The camera reaches the end framing 1.15 s (±1 frame) after the clear tick and the Back to map button appears at 2.05 s.
+  - The number of lit Stars beside the player matches the Stars saved for the attempt.
+  - A tap during the rush shows the end state at once and does not leave the Level.
+  - On the steepest Grass Relief (Grass 6), the player and the Stars are never hidden by a hill.
+
+### Level failed
+
+Unchanged: "Try again" shows over the Leash view (`CONTEXT.md`, Life).
+
 ## The 36 Levels
 
 | Level | Slot | Challenge or mechanic | What it teaches |
 |---|---|---|---|
 | Grass 1 | Introduce | One medium Bubble on a large flat Planet; slow, starting far from the player. Practically unfailable | Move and fire |
-| Grass 2 | Practice | Two Bubbles, gentle hills | Line up under a Bubble using its Bubble shadow |
+| Grass 2 | Practice | Two Bubbles, gently rolling Relief (from here on, Relief rises Level by Level: #163) | Line up on a Bubble using its Bubble shadow |
 | Grass 3 | Twist | Small Planet: Bubbles come round fast | The Planet wraps around; watch behind you |
 | Grass 4 | Remix | Mixed starting sizes | Choose which Bubble to pop first |
 | Grass 5 | Pressure | Several Bubbles at once, medium Planet | Manage many Bubbles |
