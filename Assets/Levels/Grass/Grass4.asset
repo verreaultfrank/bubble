@@ -15,12 +15,52 @@ MonoBehaviour:
   _planetRadiusStep: 1
   _reliefFeatures:
   - _shape: 0
-    _arcDegrees: 40
+    _arcDegrees: 45
     _bearingDegrees: 60
     _headingDegrees: 0
     _length: 0
+    _radius: 10.5
+    _height: 1.5
+    _blocking: 0
+  - _shape: 0
+    _arcDegrees: 45
+    _bearingDegrees: 300
+    _headingDegrees: 0
+    _length: 0
+    _radius: 10.5
+    _height: 1.5
+    _blocking: 0
+  - _shape: 1
+    _arcDegrees: 95
+    _bearingDegrees: 0
+    _headingDegrees: 90
+    _length: 30
     _radius: 6
+    _height: 0.8
+    _blocking: 0
+  - _shape: 2
+    _arcDegrees: 100
+    _bearingDegrees: 180
+    _headingDegrees: 90
+    _length: 30
+    _radius: 8
     _height: 1
+    _blocking: 0
+  - _shape: 0
+    _arcDegrees: 150
+    _bearingDegrees: 90
+    _headingDegrees: 0
+    _length: 0
+    _radius: 12
+    _height: 1.2
+    _blocking: 0
+  - _shape: 0
+    _arcDegrees: 150
+    _bearingDegrees: 270
+    _headingDegrees: 0
+    _length: 0
+    _radius: 12
+    _height: 1.2
     _blocking: 0
   - _shape: 0
     _arcDegrees: 40
