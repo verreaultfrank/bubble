@@ -30,8 +30,8 @@ namespace Bubbling.Art.Editor
         public const string RingName = "Ring";
         public const string PuffsName = "Puffs";
 
-        /// <summary>Bubble radii in metres for sizes 1 to 4, as BubbleRadii in the Simulation (docs/design/bubbles.md, 1.1).</summary>
-        public static readonly float[] Radii = { 0.45f, 0.75f, 1.15f, 1.6f };
+        /// <summary>Bubble radii in metres for sizes 1 to 4, a copy of BubbleRadii in the Simulation (docs/design/bubbles.md, 1.1); BubbleTests keeps the two equal.</summary>
+        public static readonly float[] Radii = { 0.9f, 1.5f, 2.3f, 3.2f };
 
         /// <summary>Rubber shards a pop throws, for sizes 1 to 4.</summary>
         public static readonly int[] ShardsPerSize = { 6, 8, 10, 12 };
