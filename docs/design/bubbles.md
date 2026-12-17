@@ -129,11 +129,11 @@ A Normal parent (3.2 m/s), size 2, so `α` is used. Tip speed along the surface 
 | B. Same direction, dead centre: the tip catches a Bubble rolling away | +12 m/s | 1.5 | 4.8 → **4.5 m/s** (clamped) | 0 | 75° | Two children shoot off fast, wide apart, away from the player |
 | C. Crosswise, near the rim: the tip skims a Bubble crossing in front | 0 | 1.0 | 3.2 m/s | 0.9 | 25.5° | Two children carry on almost along the parent's line, 51° apart |
 | D. Head-on, near the rim | −12 m/s | 0.5 | 1.6 m/s | 0.8 | 31° | Two slow children keep coming roughly at the player, close together; easy to step aside from |
-| E. Trail hit: the Bubble falls onto the Rope lying under it, falling at 10 m/s and travelling at 3.2 m/s | 0 | 1.0 | 3.2 m/s | 0.29 | 59° | Two children leave at the parent's speed in a fairly wide fan |
+| E. Trail hit: the Bubble falls onto the Rope lying under it, falling at 10 m/s and travelling at 3.2 m/s | 0 | 1.0 | 3.2 m/s | 0.305 | 58° | Two children leave at the parent's speed in a fairly wide fan |
 | F. A Slow parent (1.9 m/s) hit head-on, dead centre | −12 m/s | 0.5 | 0.95 m/s | 0 | 75° | Very slow children |
 | G. Case A's child (1.6 m/s) hit head-on again, then its child too | −12 m/s | 0.5 | 0.8 m/s, then **0.5 m/s** (floor) | | | Each head-on generation crawls more slowly, but never stops |
 
-Case E worked out: `w = −v` is 3.2 m/s backward and 10 m/s up (10.5 m/s long); `n` points straight down to the Rope under the Bubble; `n · ŵ = −10 / 10.5 = −0.95`, so `b = √(1 − 0.907) = 0.29` and `α = 75° − 55° × 0.29 = 59°`.
+Case E worked out: `w = −v` is 3.2 m/s backward and 10 m/s up (10.5 m/s long); `n` points straight down to the Rope under the Bubble; `n · ŵ = −10 / 10.5 = −0.952`, so `(n · ŵ)² = 0.907`, `b = √(1 − 0.907) = 0.305` and `α = 75° − 55° × 0.305 = 58.2°`, which rounds to 58°.
 
 #### 1.5.5 Checks
 
