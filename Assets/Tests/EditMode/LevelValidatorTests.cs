@@ -451,9 +451,10 @@ namespace Bubbling.Tests.EditMode
         // A Giant at 90° heading away from the start, with a blocking wall across its path, its crest half the Giant's radius ahead.
         private LevelDefinition WithWallAhead(float height)
         {
-            float crestArc = 90f + (0.5f * BubbleRadii.For(BubbleSize.Giant) / PlanetRadii.Medium * Mathf.Rad2Deg);
+            // On the Large Planet and Slow, the Giant turned back by the wall cannot reach a still player within the first 8 s.
+            float crestArc = 90f + (0.5f * BubbleRadii.For(BubbleSize.Giant) / PlanetRadii.Large * Mathf.Rad2Deg);
             return LevelFixtures.WithRelief(
-                Make(PlanetRadiusStep.Medium, new LevelFixtures.Spawn(_baseline, BubbleSize.Giant, 90f, 0f, 0f, BubbleSpeedStep.Normal)),
+                Make(PlanetRadiusStep.Large, new LevelFixtures.Spawn(_baseline, BubbleSize.Giant, 90f, 0f, 0f, BubbleSpeedStep.Slow)),
                 new ReliefFeature(ReliefShape.Ridge, crestArc, 0f, 90f, 30f, 1f, height, true));
         }
 

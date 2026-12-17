@@ -6,13 +6,10 @@ namespace Bubbling.Game.Cameras
 {
     /// <summary>
     /// The Leash camera: sits on a high sphere around the Planet, looks at its centre, and follows the player only once they move past the
-    /// leash angle. When the Level is cleared it is posed along the Cleared camera's path instead.
+    /// leash angle (LeashFraming). When the Level is cleared it is posed along the Cleared camera's path instead.
     /// </summary>
     public sealed class LeashCamera : MonoBehaviour
     {
-        [SerializeField] private float _leashDegrees = 18f;
-        [SerializeField] private float _heightInRadii = 2.5f;
-        [SerializeField] private float _extraHeight = 10f;
         [SerializeField] private Light _sun;
         [SerializeField] private Vector3 _sunOffsetEuler = new Vector3(25f, -30f, 0f);
 
@@ -41,7 +38,7 @@ namespace Bubbling.Game.Cameras
         /// <summary>Keeps the player within the leash angle of the camera's spot, moving the camera only when they go past it.</summary>
         public void Follow(Vector3 playerUp, float planetRadius)
         {
-            _anchor = SphereMath.Leash(_anchor, playerUp, _leashDegrees);
+            _anchor = SphereMath.Leash(_anchor, playerUp, LeashFraming.LeashDegrees);
             Place(planetRadius, transform.up);
         }
 
@@ -62,7 +59,7 @@ namespace Bubbling.Game.Cameras
             // Carrying the previous screen-up keeps the view from spinning as the camera moves.
             var frame = TangentFrame.Create(_anchor, screenUpHint);
             var rotation = Quaternion.LookRotation(-frame.Up, frame.Forward);
-            transform.SetPositionAndRotation(frame.Up * (planetRadius * _heightInRadii + _extraHeight), rotation);
+            transform.SetPositionAndRotation(frame.Up * LeashFraming.DistanceFromCentre(planetRadius), rotation);
             if (_sun != null)
             {
                 _sun.transform.rotation = rotation * Quaternion.Euler(_sunOffsetEuler);

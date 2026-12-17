@@ -9,7 +9,7 @@ namespace Bubbling.Tests.EditMode
 {
     public class SplitTests
     {
-        private const float PlanetRadius = 20f;
+        private const float PlanetRadius = PlanetRadii.Medium;
 
         private BubbleKind _baseline;
 

@@ -94,7 +94,7 @@ namespace Bubbling.Tests.EditMode
 
             LevelFixtures.Run(simulation, SimulationClock.TicksPerSecond * 2);
 
-            float expectedArc = 60f + (1.9f * 2f / 20f * Mathf.Rad2Deg);
+            float expectedArc = 60f + (1.9f * 2f / PlanetRadii.Medium * Mathf.Rad2Deg);
             Assert.That(SphereMath.ArcDegrees(Vector3.up, simulation.Bubbles[0].Frame.Up), Is.EqualTo(expectedArc).Within(0.01f));
             Assert.That(simulation.Bubbles[0].TravelSpeed, Is.EqualTo(1.9f));
             Object.DestroyImmediate(definition);

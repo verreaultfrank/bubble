@@ -4,13 +4,13 @@ namespace Bubbling.Simulation.Levels
     public static class PlanetRadii
     {
         /// <summary>The radius of a Small Planet, in metres.</summary>
-        public const float Small = 12f;
+        public const float Small = 6f;
 
         /// <summary>The radius of a Medium Planet, in metres.</summary>
-        public const float Medium = 20f;
+        public const float Medium = 10f;
 
         /// <summary>The radius of a Large Planet, in metres.</summary>
-        public const float Large = 30f;
+        public const float Large = 15f;
 
         /// <summary>The radius in metres of a radius step.</summary>
         public static float For(PlanetRadiusStep step)
