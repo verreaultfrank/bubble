@@ -70,10 +70,11 @@ namespace Bubbling.Art.Editor
                 new Drift(Spot.Anywhere, 4, 1, 1, 0f, 0.75f, 0.85f, Bush),
                 new Drift(Spot.Anywhere, 1, 8, 8, 1.4f, 0.95f, 1.05f, Yellow) { Ring = true }),
 
-            // Grass 2, Practice, three gentle hills: bushes crown each hill, flowers ring their feet, yellow drifts between.
+            // Grass 2, Practice, gently rolling: bushes crown the three tallest hills, flowers ring their feet, yellow drifts
+            // between. Five hills since #167; dressing all of them was 51,636 triangles, so the lower two stay bare.
             new Layout(2, 1202, 6f,
-                new Drift(Spot.HillTop, 1, 2, 2, 1.8f, 0.75f, 0.85f, Bush),
-                new Drift(Spot.HillFoot, 1, 8, 8, 0f, 0.95f, 1.1f, Pink, Yellow),
+                new Drift(Spot.HillTop, 1, 2, 2, 1.8f, 0.75f, 0.85f, Bush) { Hills = 3 },
+                new Drift(Spot.HillFoot, 1, 8, 8, 0f, 0.95f, 1.1f, Pink, Yellow) { Hills = 3 },
                 new Drift(Spot.Anywhere, 4, 3, 4, 2f, 0.95f, 1.1f, Yellow)),
 
             // Grass 3, Twist, small Planet: sparse, so the far side stays readable as it comes round; rings of pink flowers.
@@ -82,10 +83,11 @@ namespace Bubbling.Art.Editor
                 new Drift(Spot.Anywhere, 3, 3, 3, 1.3f, 0.85f, 1f, Yellow, Pink),
                 new Drift(Spot.Anywhere, 2, 1, 1, 0f, 0.65f, 0.75f, Bush)),
 
-            // Grass 4, Remix, two hills: a bush on each hilltop, rings of flowers round their feet, pink drifts.
+            // Grass 4, Remix: a bush on each of the two tall hills ahead, rings of flowers round their feet, pink drifts. The
+            // lower far-side hills (#167) stay bare, to keep under the cap.
             new Layout(4, 1404, 5f,
-                new Drift(Spot.HillTop, 1, 1, 1, 0f, 0.8f, 0.9f, Bush),
-                new Drift(Spot.HillFoot, 1, 9, 9, 0f, 0.95f, 1.05f, Yellow),
+                new Drift(Spot.HillTop, 1, 1, 1, 0f, 0.8f, 0.9f, Bush) { Hills = 2 },
+                new Drift(Spot.HillFoot, 1, 9, 9, 0f, 0.95f, 1.05f, Yellow) { Hills = 2 },
                 new Drift(Spot.Anywhere, 5, 3, 4, 1.8f, 0.95f, 1.1f, Pink, Pink, Yellow),
                 new Drift(Spot.Anywhere, 2, 1, 1, 0f, 0.7f, 0.8f, Bush)),
 
@@ -460,7 +462,7 @@ namespace Bubbling.Art.Editor
         // player start (up, facing +Z) along the bearing's great circle by the arc.
         private static List<(Vector3 centre, float angle)> Hills(SerializedObject definition, float planetRadius)
         {
-            var hills = new List<(Vector3, float)>();
+            var hills = new List<(Vector3 centre, float angle, float height, int index)>();
             SerializedProperty features = definition.FindProperty("_reliefFeatures");
             for (int i = 0; i < features.arraySize; i++)
             {
@@ -473,10 +475,16 @@ namespace Bubbling.Art.Editor
                 Vector3 centre = AlongGreatCircle(
                     feature.FindPropertyRelative("_bearingDegrees").floatValue,
                     feature.FindPropertyRelative("_arcDegrees").floatValue);
-                hills.Add((centre, feature.FindPropertyRelative("_radius").floatValue / planetRadius));
+                hills.Add((centre, feature.FindPropertyRelative("_radius").floatValue / planetRadius, feature.FindPropertyRelative("_height").floatValue, i));
             }
 
-            return hills;
+            // Tallest first, so a drift that dresses only some hills dresses the ones that read from the camera (#167).
+            return hills
+                .OrderByDescending(hill => hill.height)
+                .ThenByDescending(hill => hill.angle)
+                .ThenBy(hill => hill.index)
+                .Select(hill => (hill.centre, hill.angle))
+                .ToList();
         }
 
         private static Vector3 AlongGreatCircle(float bearingDegrees, float arcDegrees)
@@ -541,14 +549,14 @@ namespace Bubbling.Art.Editor
             switch (drift.Spot)
             {
                 case Spot.HillTop:
-                    foreach ((Vector3 centre, float angle) in hills)
+                    foreach ((Vector3 centre, float angle) in hills.Take(drift.Hills))
                     {
                         yield return (centre, Mathf.Min(spread, angle * 0.5f), Count(drift, random));
                     }
 
                     break;
                 case Spot.HillFoot:
-                    foreach ((Vector3 centre, float angle) in hills)
+                    foreach ((Vector3 centre, float angle) in hills.Take(drift.Hills))
                     {
                         yield return (centre, angle * 1.05f, Count(drift, random));
                     }
@@ -863,6 +871,9 @@ namespace Bubbling.Art.Editor
             public string[] Prefabs { get; }
 
             public bool Ring { get; set; }
+
+            /// <summary>For HillTop and HillFoot: dress only this many Hill features, the tallest first (ties: the wider, then the first listed).</summary>
+            public int Hills { get; set; } = int.MaxValue;
         }
     }
 }
