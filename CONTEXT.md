@@ -107,13 +107,13 @@ Stops the Simulation stepping, with no catch-up on resume, so the attempt contin
 The camera move when a Level is cleared: it rushes from the Leash view down to the player in 0.9 s, and the Stars appear beside them with the Back to map button (`docs/level-framework.md`, UI flow: Level end).
 
 **Closing speed**:
-The part of the Rope's velocity at the hit, along the surface, in the popped Bubble's travel direction: negative head-on, positive when the Rope chases it, zero for a Trail hit. It scales the split children's speed by `clamp(1 + c / 24 m/s, 0.5, 1.5)`, kept between 0.5 and 4.5 m/s (`docs/design/bubbles.md`, 1.5.2).
+The part of the Rope's velocity at the hit, along the surface, in the popped Bubble's travel direction: negative head-on, positive when the Rope chases it, zero for a Trail hit. It scales the split children's speed by `clamp(1 + c / 20 m/s, 0.5, 1.5)`, kept between 0.5 and 4.5 m/s (`docs/design/bubbles.md`, 1.5.2).
 
 **Impact offset**:
 How far from a Bubble's centre the Rope strikes it, from 0 (dead centre) to 1 (grazing the rim), measured against the Rope's motion relative to the Bubble. A centre hit fans the split children wide; a graze keeps them close to the parent's path (`docs/design/bubbles.md`, 1.5).
 
 **Leash camera**:
-The gameplay camera. It sits on a high sphere around the Planet, looks at the Planet's centre, and follows the player only once they move past a leash angle. Inherited from the Legacy prototype and chosen in prototype #9.
+The gameplay camera. It sits on a high sphere around the Planet (2.0 x Planet radius + 20 m from its centre since #183), looks at the Planet's centre, and follows the player only once they move past a leash angle (18°). Inherited from the Legacy prototype and chosen in prototype #9 (`docs/level-framework.md`, Leash camera).
 
 **Bubble shadow**:
 A blob shadow drawn straight under each Bubble on the Planet surface, so the player can see where it is over the ground and line up a throw at it. There are no real-time light shadows in gameplay; they confuse alignment.

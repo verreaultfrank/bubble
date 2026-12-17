@@ -69,6 +69,25 @@ The Final Environment's structure is open (see Deferred).
   - Environment hazards, zones and mechanics
 - **Not difficulty levers:** Loadout forcing (used to introduce items) and Par time (only sets the third Star). Levels have no Rope-length override: range belongs to the equipped Weapon.
 
+## Cameras and UI flow
+
+### Leash camera
+
+Restated in #183 for the half-size Planets (6 / 10 / 15 m). The Leash camera (`CONTEXT.md`) sits on a sphere around the Planet's centre, looks at the centre, and follows the player once they pass the leash angle.
+
+- **Distance from the Planet's centre:** 2.0 x Planet radius + 20 m. It was 2.5 x radius + 10 m.
+
+| Planet | Camera from the centre | Above the surface | Was (before #183) | Highest Bubble top at apex in Grass | Clear above it |
+|---|---|---|---|---|---|
+| Small (6 m) | 32 m | 26 m | 28 m | 8.0 m (Medium, Grass 3) | 18 m |
+| Medium (10 m) | 40 m | 30 m | 40 m | 11.1 m (Large, Grass 4) | 18.9 m |
+| Large (15 m) | 50 m | 35 m | 55 m | 14.4 m (Giant, Grass 6) | 20.6 m |
+
+- **Why:** halving the old formula's numbers would put the camera 10 to 25 m from the centre: under 5 m above the top of a Giant at apex, which would fill half the screen as it bounced under the camera. The new heights keep at least 18 m between the camera and the top of any Grass Bubble, so a Bubble bouncing right under the camera covers at most about a third of the view. The camera also sits closer to the surface than before, so the 2.0 m player is a little bigger on screen (4.4° of the 60° view on the Small Planet, 3.3° on the Large; it was 2.1° to 4.1°). On the Small Planet the whole Planet, 12 m across, fills about a third of the screen's height, which is the "smaller world" the Client asked for.
+- **Leash angle:** stays 18°. On the half-size Planets that is 1.9 / 3.1 / 4.7 m of walking before the camera follows (it was twice that), which keeps the player near the middle of the closer view.
+- Field of view 60°, unchanged.
+- **Checks:** on each Planet step the camera is at the distance in the table (±0.1 m); in Grass 6 the Giant at apex, passing straight under the camera, never touches the near clip plane.
+
 ## UI flow: Level end
 
 ### Level cleared: the Cleared camera
@@ -109,6 +128,7 @@ Added in #163. The Client: "When a level is completed the camera should rush tow
   - The number of lit Stars beside the player matches the Stars saved for the attempt.
   - A tap during the rush shows the end state at once and does not leave the Level.
   - On the steepest Grass Relief (Grass 6), the player and the Stars are never hidden by a hill.
+- **On the half-size Planets** (#183): the timeline and the end framing are unchanged, as they are set by the player's size, not the Planet's. On the 6 m Planet the ground curves away fast: the end camera ends 4.3 m above the ground under it, and the ground under the Stars is only 0.3 m below the flat. Behind the player the view goes past the Planet's horizon into the sky, which frames the player. The rush starts from the new Leash heights (26 to 35 m above the surface) and still lasts 0.9 s.
 
 ### Level failed
 
