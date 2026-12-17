@@ -119,8 +119,14 @@ namespace Bubbling.Tests.EditMode
         public void Spawn_OutsideTheAllowedArc_FailsSpawnsClearOfPlayer(float arcDegrees)
         {
             LevelDefinition definition = Make(PlanetRadiusStep.Large, Spawn(_baseline, BubbleSize.Medium, arcDegrees, BubbleSpeedStep.Slow));
+            List<LevelValidationFailure> failures = Content(definition);
 
-            AssertFailsOnly(Content(definition), LevelCheck.SpawnsClearOfPlayer);
+            // At 0° the Medium starts on the player; since #164 it is 1.5 m round and also touches the still player as it falls.
+            Assert.That(failures.Exists(failure => failure.Check == LevelCheck.SpawnsClearOfPlayer), Is.True, "the SpawnsClearOfPlayer check fails");
+            foreach (LevelValidationFailure failure in failures)
+            {
+                Assert.That(failure.Check, Is.EqualTo(LevelCheck.SpawnsClearOfPlayer).Or.EqualTo(LevelCheck.StillPlayerUntouched), failure.ToString());
+            }
         }
 
         [TestCase(45f)]

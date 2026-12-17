@@ -9,8 +9,8 @@ namespace Bubbling.Tests.EditMode
     {
         private const float PlanetRadius = 20f;
 
-        // The largest Bubble shadow: a Big Bubble's 1.6 m radius at the 1.1 ground scale.
-        private const float DiscRadius = 1.8f;
+        // The largest Bubble shadow: a Giant Bubble's 3.2 m radius at the 1.1 ground scale.
+        private const float DiscRadius = 3.5f;
 
         // The Bubble shadow floats this high above its disc (BubbleView); deeper than this and part of it is hidden.
         private const float Lift = 0.03f;
@@ -75,7 +75,9 @@ namespace Bubbling.Tests.EditMode
             }
 
             Assert.That(deepest, Is.LessThan(Lift * 0.5f), "no part of the disc sinks into the ground");
-            Assert.That(disc.Height - relief.HeightAt(frame.Up), Is.LessThan(0.25f), "and it does not float far above the centre");
+            // Raised no higher than the ground under it needs: some sampled point of the disc touches the ground. A flat disc wider
+            // than a dip must still bridge it (a 3.5 m Giant shadow over a 5 m-radius valley sits about 0.5 m above its floor).
+            Assert.That(deepest, Is.GreaterThan(-0.02f), "and it rests on the ground, not floating above it");
         }
 
         private static Relief Make(params ReliefFeature[] features)

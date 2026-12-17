@@ -42,10 +42,10 @@ namespace Bubbling.Tests.EditMode
             Assert.That(tuning.LaunchSpeed(BubbleSize.Small), Is.EqualTo(Mathf.Sqrt(2f * 14f * 3.5f)).Within(1e-4f));
         }
 
-        [TestCase(BubbleSize.Small, 0.45f)]
-        [TestCase(BubbleSize.Medium, 0.75f)]
-        [TestCase(BubbleSize.Large, 1.15f)]
-        [TestCase(BubbleSize.Giant, 1.6f)]
+        [TestCase(BubbleSize.Small, 0.9f)]
+        [TestCase(BubbleSize.Medium, 1.5f)]
+        [TestCase(BubbleSize.Large, 2.3f)]
+        [TestCase(BubbleSize.Giant, 3.2f)]
         [Category("PrePush")]
         public void BubbleSize_HasOneRadiusForEveryKind(BubbleSize size, float radius)
         {
