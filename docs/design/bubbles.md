@@ -25,8 +25,9 @@ The player tells sizes apart by how big the Bubble is; the Bubble material tells
 
 - **Apex is unchanged.** Apex is the height of the Bubble's lowest point (1.2), so every bounce height, bounce time and the pop window (1.9) stay as they were. Only the top of the Bubble at apex rises, by the extra radius (section 3 table).
 - **Touches come sooner.** A Bubble now touches the player when its centre is within its radius + 0.4 m of the player's capsule (1.8): 1.3 / 1.9 / 2.7 / 3.6 m for sizes 1-4. A Bubble walking straight at a still player touches them about 0.1 to 0.8 s earlier than before (the extra radius, 0.45 to 1.6 m, over the travel speed). The Grass first-hit windows are restated for it (`docs/design/grass-levels.md`, Grass 3 and Grass 5).
-- **Fit on the Planet.** The biggest Grass case is a Giant (6.4 m across) on the Medium Planet (126 m round): 5 % of the circumference. Eight Smalls (1.8 m across) fill 14.4 m of a 126 m great circle, so they still spread out with gaps. On the Small Planet (75 m round, Grass 3) the largest Bubble is a Medium, 3.0 m across. Every Grass Level fits. A Giant's top at apex, 14.4 m, is far below the Leash camera (28 m or more above the surface), so the camera never clips a Bubble.
+- **Fit on the Planet** (restated in #183 for the half-size Planets, 6 / 10 / 15 m): a Level's biggest starting Bubble is at most 8 % of its Planet's circumference across (`docs/design/grass-levels.md`, Planet radius steps). That allows Mediums (3.0 m across) on the Small Planet, Larges (4.6 m) on the Medium and Giants (6.4 m) on the Large. So Grass 6's Giant moves to the Large Planet, where it is 6.8 % of the 94 m circumference and its top at apex (14.4 m) stays under one Planet radius. Eight Smalls (1.8 m across) fill 14.4 m of that great circle, so they still spread out with gaps. The Leash camera is 26 to 35 m above the surface (`docs/level-framework.md`, Leash camera), at least 18 m above the top of any Grass Bubble at apex, so it never clips one.
 - **The Rope hits more easily.** The Rope's trail and the bigger spheres overlap over twice the height and width, which is the Client's point. 
+- **Apex stays on the half-size Planets too** (#183): apex is measured from the player's body (the 2.5 m pop window over a 2.0 m player), not from the Planet, so it does not shrink with the Planets. Bounce times are unchanged.
 - **Rope reach and the Giant: apex stays, the rule changes.** A doubled Giant at apex has its top at 8.0 + 6.4 = 14.4 m. That is still just under the old 14.5 m limit, but the limit is retired anyway: it measured a Rope fired almost straight up, which the 45° arcing Rope (#165) replaces. The arcing Rope reaches a Bubble low in its bounce, near the ground, not at its top. The new Rope reach rule in 1.9 is that every kind lands at least once every 4.0 s. A Giant lands every 2.14 s, so no apex is lowered. The doubled Soap Giant, whose top is 17.4 m, passes for the same reason.
 - **One set of radii everywhere.** Everything sized to a Bubble uses the radii in this table: the Simulation (`BubbleRadii`), the Bubble view and shadow, and the pop and split effects with the Art reference scene (`BubbleKitBuilder.Radii` in `Assets/Art/Editor`, which copies them). So #164 doubles the Art copy too, and the effects grow with the Bubbles they burst from.
 - **Checks:** each size's radius in a test Level matches this table within 0.01 m; its bounce peaks at the same apex as before (section 3).
@@ -50,13 +51,13 @@ The player tells sizes apart by how big the Bubble is; the Bubble material tells
 | Normal | 3.2 m/s | Grass |
 | Fast | 4.5 m/s | Earth onward, never in Grass |
 
-Time for a Bubble to lap the Planet (`docs/design/grass-levels.md` gives the radius steps):
+Time for a Bubble to lap the Planet (`docs/design/grass-levels.md` gives the radius steps, halved in #183; the speed steps are not, as they are set against the player's 7 m/s and 2.0 m body):
 
 | Planet | Circumference | Slow | Normal | Fast |
 |---|---|---|---|---|
-| Small (12 m) | 75 m | 40 s | 24 s | 17 s |
-| Medium (20 m) | 126 m | 66 s | 39 s | 28 s |
-| Large (30 m) | 188 m | 99 s | 59 s | 42 s |
+| Small (6 m) | 37.7 m | 20 s | 12 s | 8 s |
+| Medium (10 m) | 62.8 m | 33 s | 20 s | 14 s |
+| Large (15 m) | 94.2 m | 50 s | 29 s | 21 s |
 
 The player's top speed is 7 m/s, so the player outruns every Bubble at every step.
 
@@ -84,7 +85,7 @@ All read on the tick of the hit, before the parent is removed. "Along the surfac
 
 - **Parent travel:** its travel speed `s` and travel direction `d` (a unit vector along the surface). A settled Clay Bubble uses its spawn's speed step and its last travel direction (section 4).
 - **Rope velocity at the hit, `u`:**
-  - **Tip hit**, the touch is on the piece of Rope grown this tick: `u` is the tip's velocity. Fired at 17 m/s and 45°, the tip moves about 12 to 13 m/s along the surface for its whole flight (`docs/design/grass-levels.md`, The Rope).
+  - **Tip hit**, the touch is on the piece of Rope grown this tick: `u` is the tip's velocity. Fired at 12 m/s and 45° (#183), the tip moves about 9 to 10 m/s along the surface for its whole flight (`docs/design/grass-levels.md`, The Rope).
   - **Trail hit**, the touch is on Rope drawn on an earlier tick: `u` is zero. The trail lies still where the tip drew it; only the tip moves.
 - **Closing speed `c`:** the part of `u` along the surface in the parent's travel direction, `c = u · d`. Positive: the Rope moves the same way as the Bubble. Negative: head-on, the Bubble was coming at the Rope.
 - **Impact offset `b`,** from 0 (dead centre) to 1 (grazing the rim):
@@ -96,16 +97,16 @@ All read on the tick of the hit, before the parent is removed. "Along the surfac
 #### 1.5.2 Children's speed
 
 ```
-f           = clamp(1 + c / 24 m/s, 0.5, 1.5)
+f           = clamp(1 + c / 20 m/s, 0.5, 1.5)
 child speed = clamp(f × s, 0.5 m/s, 4.5 m/s)
 ```
 
-- **Head-on loses speed:** a full head-on tip hit (`c` about −12 m/s) halves the speed, like two cars meeting face to face.
-- **Same direction gains speed:** a tip hit from behind (`c` about +12 m/s) multiplies it by 1.5.
+- **Head-on loses speed:** a full head-on tip hit (`c` about −10 m/s) halves the speed, like two cars meeting face to face.
+- **Same direction gains speed:** a tip hit from behind (`c` about +10 m/s) multiplies it by 1.5.
 - **Crosswise tip hits and every trail hit** have `c` near 0 and keep the parent's speed.
 - **Limits:** the factor stays between 0.5 and 1.5; the speed never goes under 0.5 m/s, so children always move on, and never over 4.5 m/s, the Fast step and the Outrun limit (1.9). In Grass a child can therefore move faster than Normal, up to 4.5 m/s: Grass never spawns a Fast Bubble, but a well-aimed chase shot may make one. The player's 7 m/s still outruns it.
 - **Every generation** applies the rule to its own parent's speed, so speed builds up or dies away along a chain; the two clamps bound it. A Giant's chain has only three splits.
-- **Why a factor and 24 m/s:** a factor changes Slow and Normal Bubbles in proportion, so the effect reads the same on both. 24 m/s is twice the tip's speed along the surface, so a clean tip hit lands right at the limits and weaker hits fall in between.
+- **Why a factor and 20 m/s:** a factor changes Slow and Normal Bubbles in proportion, so the effect reads the same on both. 20 m/s is twice the tip's speed along the surface, so a clean tip hit lands right at the limits and weaker hits fall in between. It was 24 m/s in #163, twice the faster tip of the 17 m/s Rope; #183 lowers both together, so every factor and worked example below is unchanged.
 
 #### 1.5.3 Children's directions
 
@@ -121,17 +122,17 @@ fan half-angle α₃ = 120° − 60° × b    (3 children)
 
 #### 1.5.4 Worked examples
 
-A Normal parent (3.2 m/s), size 2, so `α` is used. Tip speed along the surface 12 m/s.
+A Normal parent (3.2 m/s), size 2, so `α` is used. Tip speed along the surface 10 m/s.
 
 | Case | `c` | `f` | Child speed | `b` | `α` | What the player sees |
 |---|---|---|---|---|---|---|
-| A. Head-on, dead centre: the Bubble rolls at the player, the tip hits the middle of its front | −12 m/s | 0.5 | 1.6 m/s | 0 | 75° | Two slow children peel off wide, 150° apart, drifting gently toward the player's sides |
-| B. Same direction, dead centre: the tip catches a Bubble rolling away | +12 m/s | 1.5 | 4.8 → **4.5 m/s** (clamped) | 0 | 75° | Two children shoot off fast, wide apart, away from the player |
+| A. Head-on, dead centre: the Bubble rolls at the player, the tip hits the middle of its front | −10 m/s | 0.5 | 1.6 m/s | 0 | 75° | Two slow children peel off wide, 150° apart, drifting gently toward the player's sides |
+| B. Same direction, dead centre: the tip catches a Bubble rolling away | +10 m/s | 1.5 | 4.8 → **4.5 m/s** (clamped) | 0 | 75° | Two children shoot off fast, wide apart, away from the player |
 | C. Crosswise, near the rim: the tip skims a Bubble crossing in front | 0 | 1.0 | 3.2 m/s | 0.9 | 25.5° | Two children carry on almost along the parent's line, 51° apart |
-| D. Head-on, near the rim | −12 m/s | 0.5 | 1.6 m/s | 0.8 | 31° | Two slow children keep coming roughly at the player, close together; easy to step aside from |
+| D. Head-on, near the rim | −10 m/s | 0.5 | 1.6 m/s | 0.8 | 31° | Two slow children keep coming roughly at the player, close together; easy to step aside from |
 | E. Trail hit: the Bubble falls onto the Rope lying under it, falling at 10 m/s and travelling at 3.2 m/s | 0 | 1.0 | 3.2 m/s | 0.305 | 58° | Two children leave at the parent's speed in a fairly wide fan |
-| F. A Slow parent (1.9 m/s) hit head-on, dead centre | −12 m/s | 0.5 | 0.95 m/s | 0 | 75° | Very slow children |
-| G. Case A's child (1.6 m/s) hit head-on again, then its child too | −12 m/s | 0.5 | 0.8 m/s, then **0.5 m/s** (floor) | | | Each head-on generation crawls more slowly, but never stops |
+| F. A Slow parent (1.9 m/s) hit head-on, dead centre | −10 m/s | 0.5 | 0.95 m/s | 0 | 75° | Very slow children |
+| G. Case A's child (1.6 m/s) hit head-on again, then its child too | −10 m/s | 0.5 | 0.8 m/s, then **0.5 m/s** (floor) | | | Each head-on generation crawls more slowly, but never stops |
 
 Case E worked out: `w = −v` is 3.2 m/s backward and 10 m/s up (10.5 m/s long); `n` points straight down to the Rope under the Bubble; `n · ŵ = −10 / 10.5 = −0.952`, so `(n · ŵ)² = 0.907`, `b = √(1 − 0.907) = 0.305` and `α = 75° − 55° × 0.305 = 58.2°`, which rounds to 58°.
 
@@ -180,7 +181,7 @@ Bubbles pass through each other and never collide, whatever their kind. Two over
 Every kind's numbers must keep these, so the Bubble invariants hold. The Level validator (#43) may check them on `BubbleKind` assets.
 
 - **Pop window:** at apex, the Bubble's lowest point is at least 2.5 m above the ground it landed on, 0.5 m clear of the player's head. The player can then walk under any Bubble at the top of its bounce without being touched. (Since #163 the Rope fires at 45°, so the player no longer pops a Bubble from straight under it; they step back and fire.)
-- **Rope reach** (restated in #163 for the arcing Rope): the Rope's arc ends on the ground 12 to 14 m ahead and is at most about 6 m high (`docs/design/grass-levels.md`, The Rope), so it reaches a Bubble low in its bounce, not at its top. Every kind must therefore bring its lowest point back to the ground at least once every 4.0 s (the longest is a Giant Soap, 3.55 s) and must not stay off the ground at its apex. Ice Droplets, which slide on the ground, keep this too. Then every Bubble inside the Rope's range passes through the arc's height on every bounce. The old limit (top at apex under 14.5 m) is dropped: it was set for a Rope fired almost straight up.
+- **Rope reach** (restated in #163 for the arcing Rope): the Rope's arc ends on the ground 6.7 to 7.9 m ahead and is at most 3.7 m high (#183) (`docs/design/grass-levels.md`, The Rope), so it reaches a Bubble low in its bounce, not at its top. Every kind must therefore bring its lowest point back to the ground at least once every 4.0 s (the longest is a Giant Soap, 3.55 s) and must not stay off the ground at its apex. Ice Droplets, which slide on the ground, keep this too. Then every Bubble inside the Rope's range passes through the arc's height on every bounce. The old limit (top at apex under 14.5 m) is dropped: it was set for a Rope fired almost straight up.
 - **No hiding:** a Bubble is never immune to the Rope. A future kind that needs temporary immunity must show a visible tell for the whole immune time.
 - **Finite:** every starting Bubble leads to a bounded number of pops. The validator counts the worst case listed per kind.
 - **Outrun:** no Bubble travels faster than the Fast step (4.5 m/s), whatever its kind, and split children included (1.5.2).
@@ -262,7 +263,7 @@ Light: it floats high and slowly, and gusts push it hardest.
 - **Checks:**
   - On flat ground each size peaks at its Soap apex within 0.1 m, and the time between landings matches within 2 ticks.
   - In the same gust, a Soap Bubble is pushed twice as far as a baseline Bubble (needs Wind Hazards).
-  - A Giant Soap can be popped low in its bounce by a Rope fired from flat ground 8 m in front of it.
+  - A Giant Soap can be popped low in its bounce by a Rope fired from flat ground 5 m in front of it.
 
 ## 6. Droplet and Ice Droplet (Water)
 
