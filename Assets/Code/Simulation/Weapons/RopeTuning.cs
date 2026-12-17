@@ -24,10 +24,10 @@ namespace Bubbling.Simulation.Weapons
         }
 
         /// <summary>
-        /// The default Weapon: fired from 1.2 m above the feet at 45° above the horizon and 17 m/s, pulled down at 22 m/s², at most 22 m of
+        /// The default Weapon: fired from 1.2 m above the feet at 45° above the horizon and 12 m/s, pulled down at 20 m/s², at most 13 m of
         /// trail, popping Bubbles within 0.15 m of it (docs/design/grass-levels.md, The Rope).
         /// </summary>
-        public static RopeTuning Default => new RopeTuning(1.2f, 45f, 17f, 22f, 22f, 0.15f);
+        public static RopeTuning Default => new RopeTuning(1.2f, 45f, 12f, 20f, 13f, 0.15f);
 
         /// <summary>Height above the player's feet the Rope starts from, in metres.</summary>
         public float FireHeight { get; }

@@ -30,7 +30,7 @@ namespace Bubbling.Simulation.Bubbles
         public const float HopShare = 0.4f;
 
         /// <summary>The closing speed at which a factor of 1 becomes 0 or 2: twice the Rope tip's speed along the surface, in m/s (1.5.2).</summary>
-        public const float ImpactSpeedScale = 24f;
+        public const float ImpactSpeedScale = 20f;
 
         /// <summary>The smallest speed factor a head-on hit gives (1.5.2).</summary>
         public const float MinSpeedFactor = 0.5f;
@@ -107,7 +107,7 @@ namespace Bubbling.Simulation.Bubbles
             return Mathf.Sqrt(Mathf.Clamp01(1f - (along * along)));
         }
 
-        /// <summary>The speed factor `f = clamp(1 + c / 24 m/s, 0.5, 1.5)` for a closing speed (1.5.2).</summary>
+        /// <summary>The speed factor `f = clamp(1 + c / 20 m/s, 0.5, 1.5)` for a closing speed (1.5.2).</summary>
         public static float SpeedFactor(float closingSpeed)
         {
             return Mathf.Clamp(1f + (closingSpeed / ImpactSpeedScale), MinSpeedFactor, MaxSpeedFactor);

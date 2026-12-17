@@ -13,7 +13,7 @@ namespace Bubbling.Tests.EditMode
         private const float PlanetRadius = 20f;
         private const float Normal = 3.2f;
         private const float Slow = 1.9f;
-        private const float TipSpeed = 12f;
+        private const float TipSpeed = 10f;
         private static readonly TickInput _fire = new TickInput(Vector3.zero, true);
 
         private BubbleKind _baseline;
@@ -31,7 +31,7 @@ namespace Bubbling.Tests.EditMode
             BubbleState parent = Parent(Normal, 0f);
             var impact = new BubbleImpact(-Forward * TipSpeed, Centre(parent) + (Forward * parent.Radius));
 
-            AssertSplit(parent, impact, closing: -12f, factor: 0.5f, speed: 1.6f, offset: 0f, halfAngle: 75f);
+            AssertSplit(parent, impact, closing: -10f, factor: 0.5f, speed: 1.6f, offset: 0f, halfAngle: 75f);
         }
 
         [Test]
@@ -41,7 +41,7 @@ namespace Bubbling.Tests.EditMode
             BubbleState parent = Parent(Normal, 0f);
             var impact = new BubbleImpact(Forward * TipSpeed, Centre(parent) - (Forward * parent.Radius));
 
-            AssertSplit(parent, impact, closing: 12f, factor: 1.5f, speed: 4.5f, offset: 0f, halfAngle: 75f);
+            AssertSplit(parent, impact, closing: 10f, factor: 1.5f, speed: 4.5f, offset: 0f, halfAngle: 75f);
         }
 
         [Test]
@@ -64,7 +64,7 @@ namespace Bubbling.Tests.EditMode
             Vector3 toHit = (0.6f * Forward) + (0.8f * Vector3.up);
             var impact = new BubbleImpact(-Forward * TipSpeed, Centre(parent) + (toHit * parent.Radius));
 
-            AssertSplit(parent, impact, closing: -12f, factor: 0.5f, speed: 1.6f, offset: 0.8f, halfAngle: 31f);
+            AssertSplit(parent, impact, closing: -10f, factor: 0.5f, speed: 1.6f, offset: 0.8f, halfAngle: 31f);
         }
 
         [Test]
@@ -86,7 +86,7 @@ namespace Bubbling.Tests.EditMode
             BubbleState parent = Parent(Slow, 0f);
             var impact = new BubbleImpact(-Forward * TipSpeed, Centre(parent) + (Forward * parent.Radius));
 
-            AssertSplit(parent, impact, closing: -12f, factor: 0.5f, speed: 0.95f, offset: 0f, halfAngle: 75f);
+            AssertSplit(parent, impact, closing: -10f, factor: 0.5f, speed: 0.95f, offset: 0f, halfAngle: 75f);
         }
 
         [Test]

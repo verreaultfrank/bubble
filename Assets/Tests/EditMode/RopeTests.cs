@@ -25,15 +25,15 @@ namespace Bubbling.Tests.EditMode
 
         [Test]
         [Category("PrePush")]
-        public void Rope_DefaultWeapon_Fires45Degrees_At17MetresPerSecond_Under22MetresPerSecondSquared_UpTo22Metres()
+        public void Rope_DefaultWeapon_Fires45Degrees_At12MetresPerSecond_Under20MetresPerSecondSquared_UpTo13Metres()
         {
             RopeTuning tuning = RopeTuning.Default;
 
             Assert.That(tuning.FireHeight, Is.EqualTo(1.2f));
             Assert.That(tuning.AimDegrees, Is.EqualTo(45f));
-            Assert.That(tuning.LaunchSpeed, Is.EqualTo(17f));
-            Assert.That(tuning.Gravity, Is.EqualTo(22f));
-            Assert.That(tuning.MaxLength, Is.EqualTo(22f));
+            Assert.That(tuning.LaunchSpeed, Is.EqualTo(12f));
+            Assert.That(tuning.Gravity, Is.EqualTo(20f));
+            Assert.That(tuning.MaxLength, Is.EqualTo(13f));
             Assert.That(tuning.HitRadius, Is.EqualTo(0.15f));
         }
 
@@ -49,7 +49,7 @@ namespace Bubbling.Tests.EditMode
             Assert.That(rope.IsActive, Is.True);
             Assert.That(rope.PointCount, Is.EqualTo(1));
             Assert.That(Vector3.Distance(rope.Origin, Vector3.up * (20f + tuning.FireHeight)), Is.LessThan(Tolerance));
-            Assert.That(rope.TipVelocity.magnitude, Is.EqualTo(17f).Within(Tolerance));
+            Assert.That(rope.TipVelocity.magnitude, Is.EqualTo(tuning.LaunchSpeed).Within(Tolerance));
             Assert.That(Vector3.Angle(rope.TipVelocity, Vector3.right), Is.EqualTo(45f).Within(1e-2f), "45° above the horizon, toward the facing");
             Assert.That(rope.TipVelocity.y, Is.GreaterThan(0f));
             Assert.That(rope.Seed, Is.EqualTo(7));
@@ -70,7 +70,7 @@ namespace Bubbling.Tests.EditMode
                 simulation.Step(default);
                 RopeState after = simulation.Rope;
 
-                Vector3 expectedVelocity = before.TipVelocity - (before.Tip.normalized * (22f * dt));
+                Vector3 expectedVelocity = before.TipVelocity - (before.Tip.normalized * (RopeTuning.Default.Gravity * dt));
                 Assert.That(Vector3.Distance(after.TipVelocity, expectedVelocity), Is.LessThan(Tolerance));
                 Assert.That(Vector3.Distance(after.Tip, before.Tip + (expectedVelocity * dt)), Is.LessThan(Tolerance));
                 Assert.That(after.Origin, Is.EqualTo(before.Origin), "the fire point stays where it was fired");
@@ -80,9 +80,9 @@ namespace Bubbling.Tests.EditMode
             Object.DestroyImmediate(definition);
         }
 
-        [TestCase(PlanetRadiusStep.Small, 12.3f, 96, 5.9f)]
-        [TestCase(PlanetRadiusStep.Medium, 13.6f, 89, 5.4f)]
-        [TestCase(PlanetRadiusStep.Large, 14.1f, 84, 5.1f)]
+        [TestCase(PlanetRadiusStep.Small, 6.7f, 78, 3.7f)]
+        [TestCase(PlanetRadiusStep.Medium, 7.6f, 73, 3.5f)]
+        [TestCase(PlanetRadiusStep.Large, 7.9f, 69, 3.3f)]
         [Category("PrePush")]
         public void Rope_OnFlatGround_ArcsDownToTheGroundAhead_AndRetractsThere(PlanetRadiusStep step, float landsAt, int flightTicks, float highest)
         {
@@ -102,11 +102,11 @@ namespace Bubbling.Tests.EditMode
 
             Vector3 landing = simulation.PreviousRope.Tip;
             Assert.That(ticks, Is.EqualTo(flightTicks).Within(2));
-            Assert.That(SphereMath.ArcDegrees(Vector3.up, landing) * Mathf.Deg2Rad * planetRadius, Is.EqualTo(landsAt).Within(0.3f), "lands ahead, along the surface");
+            Assert.That(SphereMath.ArcDegrees(Vector3.up, landing) * Mathf.Deg2Rad * planetRadius, Is.EqualTo(landsAt).Within(0.2f), "lands ahead, along the surface");
             Assert.That(Mathf.Abs(landing.x), Is.LessThan(Tolerance), "on the player's facing");
             Assert.That(landing.z, Is.GreaterThan(0f));
             Assert.That(top, Is.EqualTo(highest).Within(0.2f));
-            Assert.That(simulation.PreviousRope.Length, Is.LessThan(RopeTuning.Default.MaxLength), "it lands before the trail reaches 22 m");
+            Assert.That(simulation.PreviousRope.Length, Is.LessThan(RopeTuning.Default.MaxLength), "it lands before the trail reaches 13 m");
             Object.DestroyImmediate(definition);
         }
 

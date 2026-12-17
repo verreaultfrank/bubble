@@ -10,7 +10,7 @@ namespace Bubbling.Tests.EditMode
 {
     public class ReliefTests
     {
-        private const float PlanetRadius = 20f;
+        private const float PlanetRadius = PlanetRadii.Medium;
         private const float Tolerance = 1e-3f;
         private static readonly TickInput _fire = new TickInput(Vector3.zero, true);
 
@@ -239,12 +239,12 @@ namespace Bubbling.Tests.EditMode
         [TestCase(false)]
         [TestCase(true)]
         [Category("PrePush")]
-        public void Rope_FiredAtAHill8MetresAhead_StopsOnTheHillsSlope_BlockingOrNot(bool blocking)
+        public void Rope_FiredAtAHill4MetresAhead_StopsOnTheHillsSlope_BlockingOrNot(bool blocking)
         {
-            // A 2.5 m hill of 8 m footprint radius, centred 8 m ahead: the arc comes down on its far slope, short of the 13.6 m it reaches on the flat.
+            // A 2 m hill of 4 m footprint radius, centred 5 m ahead: the arc comes down on its slope, short of the 7.6 m it reaches on the flat.
             LevelDefinition definition = LevelFixtures.WithRelief(
                 LevelFixtures.MakeDefinition(PlanetRadiusStep.Medium),
-                Hill(8f / PlanetRadius * Mathf.Rad2Deg, 8f, 2.5f, blocking));
+                Hill(5f / PlanetRadius * Mathf.Rad2Deg, 4f, 2f, blocking));
             var simulation = new LevelSimulation(definition);
 
             simulation.Step(_fire);
@@ -256,7 +256,7 @@ namespace Bubbling.Tests.EditMode
             Vector3 tip = simulation.PreviousRope.Tip;
             float ahead = SphereMath.ArcDegrees(Vector3.up, tip) * Mathf.Deg2Rad * PlanetRadius;
             float ground = simulation.Relief.HeightAt(tip);
-            Assert.That(ahead, Is.InRange(8f, 13.3f), "past the hilltop, short of the landing on the flat");
+            Assert.That(ahead, Is.InRange(4f, 7.3f), "on the hill, short of the landing on the flat");
             Assert.That(ground, Is.GreaterThan(0.1f), "on the hill, not the flat around it");
             Assert.That(tip.magnitude - PlanetRadius - ground, Is.LessThan(0.5f), "stopped at the ground, within a tick's flight");
             Object.DestroyImmediate(definition);

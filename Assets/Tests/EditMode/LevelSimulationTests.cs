@@ -26,9 +26,9 @@ namespace Bubbling.Tests.EditMode
             Object.DestroyImmediate(_definition);
         }
 
-        [TestCase(PlanetRadiusStep.Small, 12f)]
-        [TestCase(PlanetRadiusStep.Medium, 20f)]
-        [TestCase(PlanetRadiusStep.Large, 30f)]
+        [TestCase(PlanetRadiusStep.Small, 6f)]
+        [TestCase(PlanetRadiusStep.Medium, 10f)]
+        [TestCase(PlanetRadiusStep.Large, 15f)]
         [Category("PrePush")]
         public void Planet_HasTheRadiusOfItsRadiusStep(PlanetRadiusStep step, float expectedRadius)
         {
@@ -49,7 +49,7 @@ namespace Bubbling.Tests.EditMode
             Assert.That(simulation.Player.Speed, Is.EqualTo(0f));
             AssertClose(simulation.Player.Frame.Up, Vector3.up);
             AssertClose(simulation.Player.Frame.Forward, Vector3.forward);
-            AssertClose(simulation.Player.WorldPosition(simulation.PlanetRadius), new Vector3(0f, 20f, 0f));
+            AssertClose(simulation.Player.WorldPosition(simulation.PlanetRadius), new Vector3(0f, PlanetRadii.Medium, 0f));
         }
 
         [Test]
